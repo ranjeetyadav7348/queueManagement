@@ -8,7 +8,8 @@ import java.util.List;
 public record QueueflowProperties(
         WhatsApp whatsapp,
         Queue queue,
-        Jwt jwt
+        Jwt jwt,
+        Platform platform
 ) {
     public record WhatsApp(
             String verifyToken,
@@ -28,5 +29,14 @@ public record QueueflowProperties(
     public record Jwt(
             String secret,
             int expiryMinutes
+    ) {}
+
+    /**
+     * admin-secret guards /api/platform/** - there's no platform-admin user table yet
+     * (Phase 2 MVP), so a shared secret header is the bootstrap mechanism. Replace with
+     * real platform-admin accounts before this is anything but you running it yourself.
+     */
+    public record Platform(
+            String adminSecret
     ) {}
 }

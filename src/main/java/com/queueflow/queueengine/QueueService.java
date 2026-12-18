@@ -2,6 +2,7 @@ package com.queueflow.queueengine;
 
 import com.queueflow.scheduling.Slot;
 import com.queueflow.scheduling.SlotRepository;
+import com.queueflow.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -35,6 +36,7 @@ public class QueueService {
 
         int nextNumber = queueEntryRepository.findMaxQueueNumberForDoctorOnDate(doctorId, slot.getSlotDate()) + 1;
         QueueEntry entry = new QueueEntry(doctorId, patientId, slotId, nextNumber);
+        entry.setTenantId(TenantContext.getTenantId());
         entry = queueEntryRepository.save(entry);
 
         publishChange(doctorId, slot.getSlotDate(), entry.getId());

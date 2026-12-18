@@ -207,9 +207,43 @@ public class ConversationEngine {
     }
 
     private void handlePostConfirmation(ConversationSession session, String input) {
-        // Any message after a confirmed booking restarts a fresh booking conversation.
+        String normalized = input.trim().toLowerCase();
+        if (normalized.contains("cancel")) {
+            handleCancelRequest(session);
+            return;
+        }
+        if (normalized.contains("reschedule")) {
+            handleRescheduleRequest(session);
+            return;
+        }
+        // Anything else after a confirmed booking restarts a fresh booking conversation.
         sessionStore.clear(session.getPhoneNumber());
         handleInbound(new InboundMessage(session.getPhoneNumber(), input, null));
+    }
+
+    private void handleCancelRequest(ConversationSession session) {
+        List<QueueEntry> active = queueService.findActiveForPatient(session.getPatientId());
+        if (active.isEmpty()) {
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("nothing_to_cancel", session.getLanguage()));
+            return;
+        }
+        active.forEach(entry -> queueService.cancel(entry.getId()));
+        sessionStore.clear(session.getPhoneNumber());
+        whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("cancel_confirmed", session.getLanguage()));
+    }
+
+    private void handleRescheduleRequest(ConversationSession session) {
+        List<QueueEntry> active = queueService.findActiveForPatient(session.getPatientId());
+        if (active.isEmpty()) {
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("nothing_to_cancel", session.getLanguage()));
+            return;
+        }
+        QueueEntry current = active.get(0);
+        queueService.cancel(current.getId());
+        session.setChosenDoctorId(current.getDoctorId());
+        session.setState(ConversationState.CHOOSE_SLOT);
+        promptChooseSlot(session);
+        sessionStore.save(session);
     }
 
     // ---- shared steps -----------------------------------------------------

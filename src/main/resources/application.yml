@@ -46,6 +46,8 @@ queueflow:
   jwt:
     secret: ${JWT_SECRET:dev-only-secret-change-me-please-change-me}
     expiry-minutes: ${JWT_EXPIRY_MINUTES:480}
+  platform:
+    admin-secret: ${PLATFORM_ADMIN_SECRET:dev-only-platform-secret-change-me}
 
 server:
   port: 8080

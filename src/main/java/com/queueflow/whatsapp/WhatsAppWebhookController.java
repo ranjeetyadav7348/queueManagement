@@ -3,6 +3,9 @@ package com.queueflow.whatsapp;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.queueflow.config.QueueflowProperties;
 import com.queueflow.conversation.ConversationEngine;
+import com.queueflow.tenant.Tenant;
+import com.queueflow.tenant.TenantContext;
+import com.queueflow.tenant.TenantRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -19,6 +22,7 @@ public class WhatsAppWebhookController {
     private final WhatsAppSignatureVerifier signatureVerifier;
     private final ObjectMapper objectMapper;
     private final ConversationEngine conversationEngine;
+    private final TenantRepository tenantRepository;
 
     /** Meta's one-time webhook URL verification handshake. */
     @GetMapping
@@ -45,12 +49,33 @@ public class WhatsAppWebhookController {
 
         try {
             WebhookPayload payload = objectMapper.readValue(rawBody, WebhookPayload.class);
-            InboundMessage.fromPayload(payload).forEach(conversationEngine::handleInbound);
+            for (InboundMessage.ValueGroup group : InboundMessage.groupsFromPayload(payload)) {
+                routeGroupToTenant(group);
+            }
         } catch (Exception e) {
             log.error("Failed to process inbound WhatsApp webhook payload", e);
         }
 
         // Meta requires a fast 200 regardless of downstream processing outcome, or it will retry/disable the webhook.
         return ResponseEntity.ok().build();
+    }
+
+    private void routeGroupToTenant(InboundMessage.ValueGroup group) {
+        if (group.phoneNumberId() == null) {
+            log.warn("Webhook message batch had no phone_number_id in metadata, dropping {} message(s)", group.messages().size());
+            return;
+        }
+        Tenant tenant = tenantRepository.findByWhatsappPhoneNumberId(group.phoneNumberId()).orElse(null);
+        if (tenant == null) {
+            log.warn("No tenant registered for WhatsApp phone_number_id {}, dropping {} message(s)",
+                    group.phoneNumberId(), group.messages().size());
+            return;
+        }
+        TenantContext.setTenantId(tenant.getId());
+        try {
+            group.messages().forEach(conversationEngine::handleInbound);
+        } finally {
+            TenantContext.clear();
+        }
     }
 }

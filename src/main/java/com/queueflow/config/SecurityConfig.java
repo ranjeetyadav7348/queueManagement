@@ -30,7 +30,10 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/webhook/**", "/api/auth/**", "/actuator/health", "/actuator/health/**").permitAll()
+                        // /api/platform/** has no JWT (no platform-admin login exists yet) - it checks
+                        // its own X-Platform-Admin-Secret header internally, see PlatformAdminController.
+                        .requestMatchers("/webhook/**", "/api/auth/**", "/api/platform/**",
+                                "/actuator/health", "/actuator/health/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

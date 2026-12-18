@@ -9,9 +9,11 @@ import java.time.LocalTime;
 import java.util.List;
 
 /**
- * Doctor/availability management. The create-doctor endpoint is intentionally open in
- * Phase 1 (single-tenant bootstrap, no admin console yet) - PHASES.md Phase 2 replaces
- * it with a real platform-admin onboarding flow and this must be locked down before then.
+ * Doctor/availability management, scoped to the authenticated caller's tenant via
+ * row-level security. A clinic's first doctor is created by {@code PlatformAdminController}
+ * during onboarding; POST here is for an already-authenticated doctor adding a colleague
+ * in their own clinic - tenant_id always comes from the caller's JWT, never from the
+ * request body, so no one can create a doctor in a tenant they don't belong to.
  */
 @RestController
 @RequestMapping("/api/doctors")

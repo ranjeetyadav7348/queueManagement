@@ -9,7 +9,6 @@ import com.queueflow.queueengine.WaitEstimateService;
 import com.queueflow.whatsapp.WhatsAppClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
@@ -69,6 +68,7 @@ public class ReminderEngine {
                 .map(com.queueflow.doctor.Doctor::getName).orElse("");
 
         whatsAppClient.sendTemplateMessage(
+                entry.getTenantId(),
                 patient.getPhoneNumber(),
                 REMINDER_TEMPLATE_NAME,
                 patient.getPreferredLanguage(),
@@ -82,6 +82,8 @@ public class ReminderEngine {
                 error -> log.error("Failed to send {} reminder for queue entry {}: {}", type, entry.getId(), error.getMessage())
         );
 
-        notificationLogRepository.save(new NotificationLog(entry.getId(), type, "SENT"));
+        NotificationLog logEntry = new NotificationLog(entry.getId(), type, "SENT");
+        logEntry.setTenantId(entry.getTenantId());
+        notificationLogRepository.save(logEntry);
     }
 }

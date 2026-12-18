@@ -64,15 +64,15 @@ Legend: `P0` = blocks the phase goal · `P1` = do within the phase if time allow
 
 **Goal:** the platform can onboard a second clinic without code changes, with proper data isolation.
 
-- [ ] `P0` `Tenant` table; every Phase-1 table gets `tenant_id`; Postgres row-level security policies enforcing it
-- [ ] `P0` Decide: one WhatsApp number per tenant, or shared platform number with clinic selection in-chat — **PRD §11 open question, resolve before building this**
-- [ ] `P0` Platform admin console: create tenant, attach WhatsApp number/template set, branding (clinic name/logo in message text)
-- [ ] `P1` Clinic admin console: manage doctors, view all doctors' queues for the day, basic end-of-day report (patients seen, no-show count, avg wait)
-- [ ] `P1` Cancel / reschedule via WhatsApp from the booking confirmation message
+- [x] `P0` `Tenant` table; every Phase-1 table gets `tenant_id`; Postgres row-level security policies enforcing it — `V2__multi_tenant.sql`: `FORCE ROW LEVEL SECURITY` on every tenant-scoped table, keyed off an `app.tenant_id` session GUC that `TenantAwareDataSource` stamps on every connection checkout from `TenantContext`. One narrow carve-out (`auth_bypass_doctor` policy) lets login find a doctor by phone number before their tenant is known — see README's "How tenant isolation actually works" section.
+- [x] `P0` Decide: one WhatsApp number per tenant, or shared platform number with clinic selection in-chat — **decided: one number per tenant** (`tenant.whatsapp_phone_number_id`, unique) — cleaner isolation, and inbound webhook routing is a direct lookup instead of parsing clinic identity out of the chat. Override is a schema change if you'd rather share one number.
+- [x] `P0` Platform admin console: create tenant, attach WhatsApp number/template set, branding — `PlatformAdminController` (`POST /api/platform/tenants` creates the tenant **and** its first doctor together, guarded by a shared `X-Platform-Admin-Secret` header since there's no platform-admin login yet — see README)
+- [x] `P1` Clinic admin console: manage doctors (`DoctorController`, tenant-scoped via RLS), view all doctors' queues for the day (`QueueController`), basic end-of-day report — `GET /api/reports/daily` (`DailyReportService`): per-doctor seen/no-show/skipped/cancelled counts + avg wait
+- [x] `P1` Cancel / reschedule via WhatsApp from the booking confirmation message — `ConversationEngine.handlePostConfirmation` parses `cancel`/`reschedule` keywords
 - [ ] `P2` Per-tenant rate-limit / WhatsApp message quota tracking
 
 ### Phase 2 exit criteria
-- [ ] Two independent clinics run simultaneously on the platform with zero data leakage between them, each manageable by its own admin.
+- [ ] Two independent clinics run simultaneously on the platform with zero data leakage between them, each manageable by its own admin. **Not yet verified live** — same blocker as Phase 1's exit criteria (no running Postgres/Redis in this environment yet). Code compiles, 13/13 unit tests pass (`./mvnw test`), and the RLS policies + bypass logic are unit-tested at the `TenantContext` level; the actual cross-tenant isolation guarantee only gets proven by running two tenants against a real Postgres and confirming neither sees the other's rows.
 
 ---
 

@@ -47,6 +47,7 @@ services:
       WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-please-change-me}
+      PLATFORM_ADMIN_SECRET: ${PLATFORM_ADMIN_SECRET:-dev-only-platform-secret-change-me}
 
 volumes:
   queueflow-pg-data:

@@ -2,6 +2,7 @@ package com.queueflow.auth;
 
 import com.queueflow.doctor.Doctor;
 import com.queueflow.doctor.DoctorRepository;
+import com.queueflow.tenant.TenantContext;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -18,8 +19,14 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Optional;
 
+/**
+ * Also sets {@link TenantContext} for the request's duration from the JWT's tenantId
+ * claim - this is what makes every downstream repository call (and WhatsApp send) land in
+ * the right clinic's data without threading a tenant id through method signatures. The
+ * finally block is load-bearing: Tomcat reuses worker threads across requests, so leaving
+ * this set would leak one request's tenant into the next unrelated one.
+ */
 @Component
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
@@ -32,13 +39,17 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                                      @NonNull FilterChain filterChain) throws ServletException, IOException {
 
         String header = request.getHeader("Authorization");
+        Long tenantIdFromToken = null;
+
         if (header != null && header.startsWith("Bearer ")) {
             try {
                 Claims claims = jwtService.parse(header.substring("Bearer ".length()));
                 Long doctorId = Long.valueOf(claims.getSubject());
                 String role = claims.get("role", String.class);
+                tenantIdFromToken = claims.get("tenantId", Long.class);
+                TenantContext.setTenantId(tenantIdFromToken);
 
-                Optional<Doctor> doctor = doctorRepository.findById(doctorId);
+                java.util.Optional<Doctor> doctor = doctorRepository.findById(doctorId);
                 if (doctor.isPresent() && SecurityContextHolder.getContext().getAuthentication() == null) {
                     var authToken = new UsernamePasswordAuthenticationToken(
                             doctor.get(), null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
@@ -48,6 +59,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 // leave unauthenticated; the downstream authorization rule will reject it with 401/403
             }
         }
-        filterChain.doFilter(request, response);
+        try {
+            filterChain.doFilter(request, response);
+        } finally {
+            TenantContext.clear();
+        }
     }
 }

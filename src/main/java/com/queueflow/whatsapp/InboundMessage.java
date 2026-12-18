@@ -6,17 +6,21 @@ import java.util.Optional;
 /** Normalized inbound message handed to the conversation engine, independent of Meta's wire format. */
 public record InboundMessage(String fromPhoneNumber, String text, String replyId) {
 
-    public static List<InboundMessage> fromPayload(WebhookPayload payload) {
+    /** All (phone_number_id, messages) pairs in one webhook delivery, kept separate since each belongs to a different tenant. */
+    public static List<ValueGroup> groupsFromPayload(WebhookPayload payload) {
         if (payload.entry() == null) return List.of();
         return payload.entry().stream()
                 .filter(e -> e.changes() != null)
                 .flatMap(e -> e.changes().stream())
                 .map(WebhookPayload.Change::value)
-                .filter(v -> v != null && v.messages() != null)
-                .flatMap(v -> v.messages().stream())
-                .map(InboundMessage::fromWire)
+                .filter(v -> v != null && v.messages() != null && !v.messages().isEmpty())
+                .map(v -> new ValueGroup(
+                        v.metadata() != null ? v.metadata().phone_number_id() : null,
+                        v.messages().stream().map(InboundMessage::fromWire).toList()))
                 .toList();
     }
+
+    public record ValueGroup(String phoneNumberId, List<InboundMessage> messages) {}
 
     private static InboundMessage fromWire(WebhookPayload.Message m) {
         String replyId = Optional.ofNullable(m.interactive())

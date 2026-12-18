@@ -15,7 +15,10 @@ public record WebhookPayload(String object, List<Entry> entry) {
     public record Change(Value value, String field) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Value(List<Message> messages) {}
+    public record Value(Metadata metadata, List<Message> messages) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Metadata(String phone_number_id) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Message(String from, String id, String type, Text text, Interactive interactive) {}

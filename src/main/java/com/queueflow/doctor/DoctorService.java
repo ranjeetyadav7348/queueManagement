@@ -1,5 +1,6 @@
 package com.queueflow.doctor;
 
+import com.queueflow.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,9 +18,16 @@ public class DoctorService {
     private final DoctorAvailabilityRepository availabilityRepository;
     private final PasswordEncoder passwordEncoder;
 
+    /**
+     * Creates a doctor under the <em>current</em> tenant context - never a tenant id taken
+     * from caller input, so one tenant's admin can never create a doctor in another
+     * tenant's clinic. Called either by PlatformAdminController (context = the tenant it
+     * just created) or by an already-authenticated doctor adding a colleague.
+     */
     @Transactional
     public Doctor createDoctor(String name, String department, String phoneNumber, String rawPassword) {
         Doctor doctor = new Doctor(name, department);
+        doctor.setTenantId(TenantContext.getTenantId());
         doctor.setPhoneNumber(phoneNumber);
         if (rawPassword != null && !rawPassword.isBlank()) {
             doctor.setPasswordHash(passwordEncoder.encode(rawPassword));
@@ -42,6 +50,7 @@ public class DoctorService {
             throw new IllegalArgumentException("end_time must be after start_time");
         }
         DoctorAvailability availability = new DoctorAvailability(doctorId, dayOfWeek, start, end, slotMinutes);
+        availability.setTenantId(TenantContext.getTenantId());
         return availabilityRepository.save(availability);
     }
 

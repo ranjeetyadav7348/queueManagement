@@ -22,10 +22,11 @@ public class JwtService {
         return Keys.hmacShaKeyFor(properties.jwt().secret().getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
-    public String issueToken(Long doctorId, String role) {
+    public String issueToken(Long doctorId, Long tenantId, String role) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(String.valueOf(doctorId))
+                .claim("tenantId", tenantId)
                 .claim("role", role)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(properties.jwt().expiryMinutes(), ChronoUnit.MINUTES)))

@@ -52,11 +52,17 @@ public final class Messages {
                     "en", "No slots are available for this doctor today. Please try again tomorrow.",
                     "hi", "आज इस डॉक्टर के लिए कोई समय उपलब्ध नहीं है। कृपया कल पुनः प्रयास करें।")),
             Map.entry("booking_confirmed", Map.of(
-                    "en", "Booked! Dr. %s, %s - %s. Your queue number is #%d. We'll remind you at 30 and 20 minutes before your turn.",
-                    "hi", "बुक हो गया! डॉ. %s, %s - %s। आपका क्रम संख्या #%d है। हम आपको आपकी बारी से 30 और 20 मिनट पहले सूचित करेंगे।")),
+                    "en", "Booked! Dr. %s, %s - %s. Your queue number is #%d. We'll remind you at 30 and 20 minutes before your turn. Reply \"cancel\" or \"reschedule\" anytime before your visit.",
+                    "hi", "बुक हो गया! डॉ. %s, %s - %s। आपका क्रम संख्या #%d है। हम आपको आपकी बारी से 30 और 20 मिनट पहले सूचित करेंगे। अपनी विज़िट से पहले कभी भी \"cancel\" या \"reschedule\" लिखकर भेजें।")),
             Map.entry("fallback_restart", Map.of(
                     "en", "Sorry, I didn't understand that. Let's start again - send any message to begin booking.",
                     "hi", "माफ़ कीजिए, मैं समझ नहीं पाया। फिर से शुरू करते हैं - बुकिंग शुरू करने के लिए कोई भी संदेश भेजें।")),
+            Map.entry("cancel_confirmed", Map.of(
+                    "en", "Your booking has been cancelled. Send any message to book again.",
+                    "hi", "आपकी बुकिंग रद्द कर दी गई है। फिर से बुक करने के लिए कोई भी संदेश भेजें।")),
+            Map.entry("nothing_to_cancel", Map.of(
+                    "en", "You don't have an active booking to cancel or reschedule right now.",
+                    "hi", "फिलहाल आपकी कोई सक्रिय बुकिंग नहीं है जिसे रद्द या पुनर्निर्धारित किया जा सके।")),
             Map.entry("reminder", Map.of(
                     "en", "You're #%s in Dr. %s's queue - about %s patient(s) and %s minutes left. We'll notify you again closer to your turn.",
                     "hi", "आप डॉ. %s की कतार में #%s हैं - लगभग %s मरीज़ और %s मिनट बाकी हैं। आपकी बारी नज़दीक आने पर हम फिर सूचित करेंगे।"))

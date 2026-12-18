@@ -1,5 +1,6 @@
 package com.queueflow.patient;
 
+import com.queueflow.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,7 +25,11 @@ public class PatientService {
     @Transactional
     public Patient upsert(String phoneNumber, String name, short age, String sex, String preferredLanguage) {
         Patient patient = patientRepository.findByPhoneNumber(phoneNumber)
-                .orElseGet(() -> new Patient(phoneNumber, name, age, sex, preferredLanguage));
+                .orElseGet(() -> {
+                    Patient fresh = new Patient(phoneNumber, name, age, sex, preferredLanguage);
+                    fresh.setTenantId(TenantContext.getTenantId());
+                    return fresh;
+                });
         patient.setName(name);
         patient.setAge(age);
         patient.setSex(sex);
