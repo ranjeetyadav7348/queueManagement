@@ -1,0 +1,11 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  devtools:
+    restart:
+      enabled: true
+
+logging:
+  level:
+    com.queueflow: DEBUG

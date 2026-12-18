@@ -1,0 +1,272 @@
+package com.queueflow.conversation;
+
+import com.queueflow.doctor.Doctor;
+import com.queueflow.doctor.DoctorService;
+import com.queueflow.patient.Patient;
+import com.queueflow.patient.PatientService;
+import com.queueflow.queueengine.QueueEntry;
+import com.queueflow.queueengine.QueueService;
+import com.queueflow.scheduling.Slot;
+import com.queueflow.scheduling.SlotRepository;
+import com.queueflow.whatsapp.InboundMessage;
+import com.queueflow.whatsapp.WhatsAppClient;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Drives the §3 booking flow from the PRD as a per-phone-number state machine. Every
+ * inbound message moves the session exactly one step forward (or re-prompts on invalid
+ * input) - the session is never dropped on a bad reply.
+ */
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class ConversationEngine {
+
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("h:mm a");
+
+    private final ConversationSessionStore sessionStore;
+    private final WhatsAppClient whatsAppClient;
+    private final PatientService patientService;
+    private final DoctorService doctorService;
+    private final SlotRepository slotRepository;
+    private final QueueService queueService;
+
+    public void handleInbound(InboundMessage message) {
+        String phone = message.fromPhoneNumber();
+        ConversationSession session = sessionStore.find(phone).orElse(null);
+
+        if (session == null) {
+            session = new ConversationSession(phone);
+            sendLanguagePrompt(phone);
+            sessionStore.save(session);
+            return;
+        }
+
+        String input = message.effectiveInput();
+
+        switch (session.getState()) {
+            case LANGUAGE_SELECT -> handleLanguageSelect(session, input);
+            case RETURNING_PATIENT_CONFIRM -> handleReturningPatientConfirm(session, input);
+            case COLLECT_NAME -> handleCollectName(session, input);
+            case COLLECT_AGE -> handleCollectAge(session, input);
+            case COLLECT_SEX -> handleCollectSex(session, input);
+            case CONFIRM_CONTACT -> handleConfirmContact(session, input);
+            case COLLECT_CONTACT_NUMBER -> handleCollectContactNumber(session, input);
+            case CHOOSE_DOCTOR -> handleChooseDoctor(session, input);
+            case CHOOSE_SLOT -> handleChooseSlot(session, input);
+            case CONFIRMED -> handlePostConfirmation(session, input);
+        }
+    }
+
+    // ---- state handlers -------------------------------------------------
+
+    private void handleLanguageSelect(ConversationSession session, String input) {
+        String language = switch (input) {
+            case "lang:hi" -> "hi";
+            default -> "en";
+        };
+        session.setLanguage(language);
+
+        Optional<Patient> existing = patientService.findByPhone(session.getPhoneNumber());
+        if (existing.isPresent()) {
+            Patient patient = existing.get();
+            session.setPatientId(patient.getId());
+            session.setDraftName(patient.getName());
+            session.setDraftAge((int) patient.getAge());
+            session.setDraftSex(patient.getSex());
+            session.setState(ConversationState.RETURNING_PATIENT_CONFIRM);
+            whatsAppClient.sendInteractiveButtons(session.getPhoneNumber(),
+                    Messages.format("welcome_back", language, patient.getName()),
+                    List.of(new WhatsAppClient.Button("returning:yes", yesLabel(language)),
+                            new WhatsAppClient.Button("returning:no", noLabel(language))));
+        } else {
+            session.setState(ConversationState.COLLECT_NAME);
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("ask_name", language));
+        }
+        sessionStore.save(session);
+    }
+
+    private void handleReturningPatientConfirm(ConversationSession session, String input) {
+        if ("returning:yes".equals(input)) {
+            promptChooseDoctor(session);
+        } else {
+            session.setPatientId(null);
+            session.setDraftName(null);
+            session.setDraftAge(null);
+            session.setDraftSex(null);
+            session.setState(ConversationState.COLLECT_NAME);
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("ask_name", session.getLanguage()));
+        }
+        sessionStore.save(session);
+    }
+
+    private void handleCollectName(ConversationSession session, String input) {
+        if (input.isBlank()) {
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("ask_name", session.getLanguage()));
+            return;
+        }
+        session.setDraftName(input);
+        session.setState(ConversationState.COLLECT_AGE);
+        whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("ask_age", session.getLanguage()));
+        sessionStore.save(session);
+    }
+
+    private void handleCollectAge(ConversationSession session, String input) {
+        try {
+            int age = Integer.parseInt(input.trim());
+            if (age <= 0 || age >= 130) throw new NumberFormatException();
+            session.setDraftAge(age);
+            session.setState(ConversationState.COLLECT_SEX);
+            whatsAppClient.sendInteractiveButtons(session.getPhoneNumber(), Messages.get("ask_sex", session.getLanguage()),
+                    List.of(new WhatsAppClient.Button("sex:male", "Male"),
+                            new WhatsAppClient.Button("sex:female", "Female"),
+                            new WhatsAppClient.Button("sex:other", "Other")));
+            sessionStore.save(session);
+        } catch (NumberFormatException e) {
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("invalid_age", session.getLanguage()));
+        }
+    }
+
+    private void handleCollectSex(ConversationSession session, String input) {
+        String sex = switch (input) {
+            case "sex:male" -> "Male";
+            case "sex:female" -> "Female";
+            case "sex:other" -> "Other";
+            default -> null;
+        };
+        if (sex == null) {
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("ask_sex", session.getLanguage()));
+            return;
+        }
+        session.setDraftSex(sex);
+        session.setState(ConversationState.CONFIRM_CONTACT);
+        whatsAppClient.sendInteractiveButtons(session.getPhoneNumber(), Messages.get("confirm_contact", session.getLanguage()),
+                List.of(new WhatsAppClient.Button("contact:same", yesLabel(session.getLanguage())),
+                        new WhatsAppClient.Button("contact:different", noLabel(session.getLanguage()))));
+        sessionStore.save(session);
+    }
+
+    private void handleConfirmContact(ConversationSession session, String input) {
+        if ("contact:different".equals(input)) {
+            session.setState(ConversationState.COLLECT_CONTACT_NUMBER);
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("ask_contact_number", session.getLanguage()));
+        } else {
+            session.setContactNumber(session.getPhoneNumber());
+            finalizePatientAndPromptDoctor(session);
+        }
+        sessionStore.save(session);
+    }
+
+    private void handleCollectContactNumber(ConversationSession session, String input) {
+        String digits = input.replaceAll("[^0-9+]", "");
+        if (digits.length() < 8) {
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("invalid_contact_number", session.getLanguage()));
+            return;
+        }
+        session.setContactNumber(digits);
+        finalizePatientAndPromptDoctor(session);
+        sessionStore.save(session);
+    }
+
+    private void handleChooseDoctor(ConversationSession session, String input) {
+        if (!input.startsWith("doctor:")) {
+            promptChooseDoctor(session);
+            return;
+        }
+        Long doctorId = Long.parseLong(input.substring("doctor:".length()));
+        session.setChosenDoctorId(doctorId);
+        session.setState(ConversationState.CHOOSE_SLOT);
+        promptChooseSlot(session);
+        sessionStore.save(session);
+    }
+
+    private void handleChooseSlot(ConversationSession session, String input) {
+        if (!input.startsWith("slot:")) {
+            promptChooseSlot(session);
+            return;
+        }
+        Long slotId = Long.parseLong(input.substring("slot:".length()));
+        session.setChosenSlotId(slotId);
+
+        QueueEntry entry = queueService.bookSlot(session.getChosenDoctorId(), session.getPatientId(), slotId);
+        Doctor doctor = doctorService.getDoctor(session.getChosenDoctorId());
+        Slot slot = slotRepository.findById(slotId).orElseThrow();
+
+        session.setState(ConversationState.CONFIRMED);
+        sessionStore.save(session);
+
+        whatsAppClient.sendText(session.getPhoneNumber(), Messages.format("booking_confirmed", session.getLanguage(),
+                doctor.getName(), slot.getStartTime().format(TIME_FMT), slot.getEndTime().format(TIME_FMT), entry.getQueueNumber()));
+    }
+
+    private void handlePostConfirmation(ConversationSession session, String input) {
+        // Any message after a confirmed booking restarts a fresh booking conversation.
+        sessionStore.clear(session.getPhoneNumber());
+        handleInbound(new InboundMessage(session.getPhoneNumber(), input, null));
+    }
+
+    // ---- shared steps -----------------------------------------------------
+
+    private void finalizePatientAndPromptDoctor(ConversationSession session) {
+        Patient patient = patientService.upsert(
+                session.getContactNumber(),
+                session.getDraftName(),
+                session.getDraftAge().shortValue(),
+                session.getDraftSex(),
+                session.getLanguage());
+        session.setPatientId(patient.getId());
+        promptChooseDoctor(session);
+    }
+
+    private void promptChooseDoctor(ConversationSession session) {
+        session.setState(ConversationState.CHOOSE_DOCTOR);
+        List<Doctor> doctors = doctorService.listActiveDoctors();
+        if (doctors.isEmpty()) {
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("no_doctors_available", session.getLanguage()));
+            return;
+        }
+        List<WhatsAppClient.ListRow> rows = doctors.stream()
+                .map(d -> new WhatsAppClient.ListRow("doctor:" + d.getId(), d.getName(), d.getDepartment()))
+                .toList();
+        whatsAppClient.sendInteractiveList(session.getPhoneNumber(), Messages.get("choose_doctor", session.getLanguage()),
+                "View doctors", rows);
+    }
+
+    private void promptChooseSlot(ConversationSession session) {
+        LocalDate today = LocalDate.now();
+        List<Slot> slots = slotRepository.findByDoctorIdAndSlotDateOrderByStartTimeAsc(session.getChosenDoctorId(), today)
+                .stream().filter(Slot::hasCapacity).toList();
+
+        if (slots.isEmpty()) {
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("no_slots_available", session.getLanguage()));
+            return;
+        }
+        List<WhatsAppClient.ListRow> rows = slots.stream()
+                .map(s -> new WhatsAppClient.ListRow("slot:" + s.getId(),
+                        s.getStartTime().format(TIME_FMT) + " - " + s.getEndTime().format(TIME_FMT), null))
+                .toList();
+        whatsAppClient.sendInteractiveList(session.getPhoneNumber(), Messages.get("choose_slot", session.getLanguage()),
+                "View slots", rows);
+    }
+
+    private void sendLanguagePrompt(String phoneNumber) {
+        whatsAppClient.sendInteractiveButtons(phoneNumber, Messages.get("language_prompt", "en"),
+                List.of(new WhatsAppClient.Button("lang:en", "English"),
+                        new WhatsAppClient.Button("lang:hi", "हिंदी")));
+    }
+
+    private String yesLabel(String language) {
+        return "hi".equals(language) ? "हाँ" : "Yes";
+    }
+
+    private String noLabel(String language) {
+        return "hi".equals(language) ? "नहीं" : "No";
+    }
+}

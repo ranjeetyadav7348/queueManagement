@@ -1,0 +1,13 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+logging:
+  level:
+    com.queueflow: WARN
+
+management:
+  endpoint:
+    health:
+      show-details: never

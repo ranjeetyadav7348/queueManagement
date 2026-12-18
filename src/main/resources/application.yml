@@ -1,0 +1,51 @@
+spring:
+  application:
+    name: queueflow
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:queueflow}
+    username: ${DB_USER:queueflow}
+    password: ${DB_PASSWORD:queueflow}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+
+queueflow:
+  whatsapp:
+    verify-token: ${WHATSAPP_VERIFY_TOKEN:dev-verify-token}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    graph-api-version: ${WHATSAPP_GRAPH_API_VERSION:v21.0}
+    graph-api-base-url: https://graph.facebook.com
+    app-secret: ${WHATSAPP_APP_SECRET:}
+  queue:
+    default-slot-minutes: 10
+    no-show-grace-minutes: 5
+    reminder-thresholds-minutes: 30,20
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-me-please-change-me}
+    expiry-minutes: ${JWT_EXPIRY_MINUTES:480}
+
+server:
+  port: 8080

@@ -1,0 +1,110 @@
+package com.queueflow.whatsapp;
+
+import com.queueflow.config.QueueflowProperties;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Thin wrapper over the Meta WhatsApp Cloud API's "send message" endpoint. Session
+ * messages (free text / interactive) only work within the 24h customer-service window;
+ * anything proactive - the T-30/T-20 reminders - MUST go through {@link #sendTemplateMessage}
+ * with a template Meta has already approved (see PRD §9).
+ */
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class WhatsAppClient {
+
+    private final WebClient whatsAppWebClient;
+    private final QueueflowProperties properties;
+
+    public Mono<Void> sendText(String toPhoneNumber, String body) {
+        Map<String, Object> payload = baseMessage(toPhoneNumber);
+        payload.put("type", "text");
+        payload.put("text", Map.of("body", body));
+        return post(payload);
+    }
+
+    public Mono<Void> sendInteractiveButtons(String toPhoneNumber, String bodyText, List<Button> buttons) {
+        Map<String, Object> payload = baseMessage(toPhoneNumber);
+        payload.put("type", "interactive");
+        payload.put("interactive", Map.of(
+                "type", "button",
+                "body", Map.of("text", bodyText),
+                "action", Map.of("buttons", buttons.stream().map(Button::toWireFormat).toList())
+        ));
+        return post(payload);
+    }
+
+    public Mono<Void> sendInteractiveList(String toPhoneNumber, String bodyText, String buttonLabel, List<ListRow> rows) {
+        Map<String, Object> payload = baseMessage(toPhoneNumber);
+        payload.put("type", "interactive");
+        payload.put("interactive", Map.of(
+                "type", "list",
+                "body", Map.of("text", bodyText),
+                "action", Map.of(
+                        "button", buttonLabel,
+                        "sections", List.of(Map.of(
+                                "title", "Options",
+                                "rows", rows.stream().map(ListRow::toWireFormat).toList()
+                        ))
+                )
+        ));
+        return post(payload);
+    }
+
+    /** Proactive, outside-session-window send. templateName must already be Meta-approved. */
+    public Mono<Void> sendTemplateMessage(String toPhoneNumber, String templateName, String languageCode, List<String> bodyParams) {
+        Map<String, Object> payload = baseMessage(toPhoneNumber);
+        payload.put("type", "template");
+        Map<String, Object> template = new LinkedHashMap<>();
+        template.put("name", templateName);
+        template.put("language", Map.of("code", languageCode));
+        if (!bodyParams.isEmpty()) {
+            template.put("components", List.of(Map.of(
+                    "type", "body",
+                    "parameters", bodyParams.stream().map(p -> Map.of("type", "text", "text", p)).toList()
+            )));
+        }
+        payload.put("template", template);
+        return post(payload);
+    }
+
+    private Map<String, Object> baseMessage(String toPhoneNumber) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("messaging_product", "whatsapp");
+        payload.put("to", toPhoneNumber);
+        return payload;
+    }
+
+    private Mono<Void> post(Map<String, Object> payload) {
+        String path = "/%s/%s/messages".formatted(properties.whatsapp().graphApiVersion(), properties.whatsapp().phoneNumberId());
+        return whatsAppWebClient.post()
+                .uri(path)
+                .header("Authorization", "Bearer " + properties.whatsapp().accessToken())
+                .bodyValue(payload)
+                .retrieve()
+                .toBodilessEntity()
+                .doOnError(e -> log.error("WhatsApp send failed: {}", e.getMessage()))
+                .then();
+    }
+
+    public record Button(String id, String title) {
+        Map<String, Object> toWireFormat() {
+            return Map.of("type", "reply", "reply", Map.of("id", id, "title", title));
+        }
+    }
+
+    public record ListRow(String id, String title, String description) {
+        Map<String, Object> toWireFormat() {
+            return Map.of("id", id, "title", title, "description", description == null ? "" : description);
+        }
+    }
+}
