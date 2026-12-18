@@ -132,14 +132,39 @@ curl -X POST https://queueflow.yourdomain.com/api/platform/tenants \
 
 ## Updating the app later
 
+### Automatically, on every push to `main`
+
+`.github/workflows/deploy.yml` runs the test suite on every push to `main`, and - only
+if that passes - SSHes into the EC2 box and runs exactly the manual command below. Three
+repo secrets make this work (GitHub repo → Settings → Secrets and variables → Actions →
+New repository secret):
+
+| Secret | Value |
+|---|---|
+| `EC2_HOST` | the Elastic IP or domain from steps 1-2 |
+| `EC2_SSH_USER` | `ubuntu` |
+| `EC2_SSH_KEY` | the **contents** of the `.pem` private key file from step 0, pasted whole |
+
+Two things worth doing before relying on this:
+- **Use a dedicated deploy key, not your personal one.** Generate a separate SSH key pair
+  just for GitHub Actions (`ssh-keygen -t ed25519 -f deploy_key`), add its *public* half to
+  `~/.ssh/authorized_keys` on the EC2 box, and put the *private* half in `EC2_SSH_KEY`. If
+  it ever leaks from GitHub, you revoke one key instead of the one that also gets you into
+  the box yourself.
+- **The box needs `~/queueflow` already cloned and `.env.prod` already in place** (steps 4-5)
+  before the first automated deploy - the workflow only runs `git pull`, it doesn't clone
+  from scratch or create secrets.
+
+### Manually
+
 ```bash
 cd queueflow
 git pull
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
 
-Postgres data persists in the `queueflow-pg-data` Docker volume across this — it's not
-rebuilt, only the app image is.
+Postgres data persists in the `queueflow-pg-data` Docker volume across either path — it's
+not rebuilt, only the app image is.
 
 ## Backups
 

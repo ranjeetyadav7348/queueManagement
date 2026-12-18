@@ -17,7 +17,7 @@ Legend: `P0` = blocks the phase goal · `P1` = do within the phase if time allow
 - [ ] `P0` Meta WhatsApp Business Account: create app in Meta Developer portal, get test number, verify webhook URL (use `ngrok`/similar for local dev) — **needs your Meta account, can't be done from here**
 - [x] `P1` Health check endpoint (`/actuator/health`) wired to Postgres + Redis (Spring Boot autoconfigures both health indicators once the starters are on the classpath)
 - [ ] `P1` Decide hosting target (Phase 4 depends on this): Railway/Render for fast start vs. AWS/GCP for more control — **open question, see PRD §11**
-- [ ] `P1` Basic CI: build + test on push (GitHub Actions or equivalent)
+- [x] `P1` Basic CI: build + test on push — `.github/workflows/deploy.yml`'s `test` job runs `./mvnw test` on every push to `main`; the `deploy` job (SSH into EC2, `git pull` + `docker compose up --build`) only runs if that passes. Needs `EC2_HOST`/`EC2_SSH_USER`/`EC2_SSH_KEY` repo secrets set before the deploy half actually works - see `DEPLOY.md`.
 - [ ] `P2` Logging/observability baseline (structured logs; defer full tracing to Phase 3)
 
 ---
