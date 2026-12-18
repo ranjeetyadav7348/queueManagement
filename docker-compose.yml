@@ -3,14 +3,20 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: queueflow
-      POSTGRES_USER: queueflow
-      POSTGRES_PASSWORD: queueflow
+      # POSTGRES_USER is always a superuser (how the official image works) - used here
+      # only as the migrator role. The app's actual runtime role (non-superuser, so RLS
+      # actually applies to it) is created by init-app-role.sh on first startup.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-postgres}
+      APP_DB_USER: queueflow
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-queueflow}
     ports:
       - "5432:5432"
     volumes:
       - queueflow-pg-data:/var/lib/postgresql/data
+      - ./docker/init-app-role.sh:/docker-entrypoint-initdb.d/init-app-role.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U queueflow"]
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -40,12 +46,15 @@ services:
       DB_PORT: 5432
       DB_NAME: queueflow
       DB_USER: queueflow
-      DB_PASSWORD: queueflow
+      DB_PASSWORD: ${APP_DB_PASSWORD:-queueflow}
+      DB_MIGRATOR_USER: postgres
+      DB_MIGRATOR_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-postgres}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-dev-verify-token}
       WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-please-change-me}
       PLATFORM_ADMIN_SECRET: ${PLATFORM_ADMIN_SECRET:-dev-only-platform-secret-change-me}
 

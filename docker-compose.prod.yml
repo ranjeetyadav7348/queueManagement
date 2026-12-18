@@ -1,0 +1,80 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: queueflow
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
+      APP_DB_USER: queueflow
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    # No "ports:" here on purpose - not reachable from outside this compose network at
+    # all, only other containers on it can reach postgres. Use `docker compose exec` to
+    # get a psql shell on the box itself if you need one.
+    volumes:
+      - queueflow-pg-data:/var/lib/postgresql/data
+      - ./docker/init-app-role.sh:/docker-entrypoint-initdb.d/init-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    # No "ports:" - internal only, same reasoning as postgres.
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # No "ports:" - only Caddy is internet-facing; it reaches the app over the compose
+    # network by service name (http://app:8080), the same as any other container-to-
+    # container call here.
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: queueflow
+      DB_USER: queueflow
+      DB_PASSWORD: ${APP_DB_PASSWORD}
+      DB_MIGRATOR_USER: postgres
+      DB_MIGRATOR_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN}
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET}
+      JWT_SECRET: ${JWT_SECRET}
+      PLATFORM_ADMIN_SECRET: ${PLATFORM_ADMIN_SECRET}
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    depends_on:
+      - app
+    ports:
+      - "80:80"    # required for Let's Encrypt's HTTP-01 challenge, and to redirect to https
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data        # issued certs live here - do not lose this volume
+      - caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  queueflow-pg-data:
+  caddy-data:
+  caddy-config:
