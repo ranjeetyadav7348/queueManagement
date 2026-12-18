@@ -16,7 +16,7 @@ Legend: `P0` = blocks the phase goal · `P1` = do within the phase if time allow
 - [x] `P0` Flyway wired up for schema migrations from commit #1 — `V1__init_schema.sql`, never hand-edit after this
 - [ ] `P0` Meta WhatsApp Business Account: create app in Meta Developer portal, get test number, verify webhook URL (use `ngrok`/similar for local dev) — **needs your Meta account, can't be done from here**
 - [x] `P1` Health check endpoint (`/actuator/health`) wired to Postgres + Redis (Spring Boot autoconfigures both health indicators once the starters are on the classpath)
-- [ ] `P1` Decide hosting target (Phase 4 depends on this): Railway/Render for fast start vs. AWS/GCP for more control — **open question, see PRD §11**
+- [x] `P1` Decide hosting target — **decided: single AWS EC2 instance, Docker Compose + Caddy for HTTPS.** `DEPLOY.md` has the full runbook; `.github/workflows/deploy.yml` auto-deploys on push to `main` once EC2 secrets are set.
 - [x] `P1` Basic CI: build + test on push — `.github/workflows/deploy.yml`'s `test` job runs `./mvnw test` on every push to `main`; the `deploy` job (SSH into EC2, `git pull` + `docker compose up --build`) only runs if that passes. Needs `EC2_HOST`/`EC2_SSH_USER`/`EC2_SSH_KEY` repo secrets set before the deploy half actually works - see `DEPLOY.md`.
 - [ ] `P2` Logging/observability baseline (structured logs; defer full tracing to Phase 3)
 
