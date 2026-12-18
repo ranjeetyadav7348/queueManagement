@@ -76,11 +76,7 @@ public class ReminderEngine {
                         String.valueOf(entry.getQueueNumber()),
                         doctorName,
                         String.valueOf(estimate.patientsAhead()),
-                        String.valueOf(estimate.estimatedWaitMinutes()))
-        ).subscribe(
-                v -> {},
-                error -> log.error("Failed to send {} reminder for queue entry {}: {}", type, entry.getId(), error.getMessage())
-        );
+                        String.valueOf(estimate.estimatedWaitMinutes())));
 
         NotificationLog logEntry = new NotificationLog(entry.getId(), type, "SENT");
         logEntry.setTenantId(entry.getTenantId());

@@ -23,6 +23,12 @@ import java.util.Map;
  * phone number id / access token to use from whichever tenant is current in
  * {@link TenantContext} - callers don't pass credentials themselves, the same way they
  * don't thread tenant_id through repository queries (row-level security handles that side).
+ *
+ * All sends are fire-and-forget from the caller's perspective: this subscribes internally
+ * rather than returning the Mono, because a Mono nobody subscribes to never actually runs
+ * - returning it here invited exactly that bug once (ConversationEngine never subscribed,
+ * so no message was ever sent). There's nothing for a caller to compose with a reactive
+ * chain here anyway.
  */
 @Component
 @RequiredArgsConstructor
@@ -33,14 +39,14 @@ public class WhatsAppClient {
     private final QueueflowProperties properties;
     private final TenantService tenantService;
 
-    public Mono<Void> sendText(String toPhoneNumber, String body) {
+    public void sendText(String toPhoneNumber, String body) {
         Map<String, Object> payload = baseMessage(toPhoneNumber);
         payload.put("type", "text");
         payload.put("text", Map.of("body", body));
-        return post(payload);
+        post(payload);
     }
 
-    public Mono<Void> sendInteractiveButtons(String toPhoneNumber, String bodyText, List<Button> buttons) {
+    public void sendInteractiveButtons(String toPhoneNumber, String bodyText, List<Button> buttons) {
         Map<String, Object> payload = baseMessage(toPhoneNumber);
         payload.put("type", "interactive");
         payload.put("interactive", Map.of(
@@ -48,10 +54,10 @@ public class WhatsAppClient {
                 "body", Map.of("text", bodyText),
                 "action", Map.of("buttons", buttons.stream().map(Button::toWireFormat).toList())
         ));
-        return post(payload);
+        post(payload);
     }
 
-    public Mono<Void> sendInteractiveList(String toPhoneNumber, String bodyText, String buttonLabel, List<ListRow> rows) {
+    public void sendInteractiveList(String toPhoneNumber, String bodyText, String buttonLabel, List<ListRow> rows) {
         Map<String, Object> payload = baseMessage(toPhoneNumber);
         payload.put("type", "interactive");
         payload.put("interactive", Map.of(
@@ -65,7 +71,7 @@ public class WhatsAppClient {
                         ))
                 )
         ));
-        return post(payload);
+        post(payload);
     }
 
     /**
@@ -74,7 +80,7 @@ public class WhatsAppClient {
      * engine runs from a background scheduler/event listener where the context is still
      * the triggering request's - passing it explicitly keeps that dependency visible.
      */
-    public Mono<Void> sendTemplateMessage(Long tenantId, String toPhoneNumber, String templateName, String languageCode, List<String> bodyParams) {
+    public void sendTemplateMessage(Long tenantId, String toPhoneNumber, String templateName, String languageCode, List<String> bodyParams) {
         Map<String, Object> payload = baseMessage(toPhoneNumber);
         payload.put("type", "template");
         Map<String, Object> template = new LinkedHashMap<>();
@@ -87,7 +93,7 @@ public class WhatsAppClient {
             )));
         }
         payload.put("template", template);
-        return post(tenantService.resolveWhatsAppCredentials(tenantId), payload);
+        post(tenantService.resolveWhatsAppCredentials(tenantId), payload);
     }
 
     private Map<String, Object> baseMessage(String toPhoneNumber) {
@@ -97,19 +103,25 @@ public class WhatsAppClient {
         return payload;
     }
 
-    private Mono<Void> post(Map<String, Object> payload) {
-        return post(tenantService.resolveWhatsAppCredentials(TenantContext.getTenantId()), payload);
+    private void post(Map<String, Object> payload) {
+        post(tenantService.resolveWhatsAppCredentials(TenantContext.getTenantId()), payload);
     }
 
-    private Mono<Void> post(TenantService.WhatsAppCredentials credentials, Map<String, Object> payload) {
+    private void post(TenantService.WhatsAppCredentials credentials, Map<String, Object> payload) {
         String path = "/%s/%s/messages".formatted(properties.whatsapp().graphApiVersion(), credentials.phoneNumberId());
+        send(path, credentials, payload).subscribe(
+                v -> {},
+                error -> log.error("WhatsApp send failed: {}", error.getMessage())
+        );
+    }
+
+    private Mono<Void> send(String path, TenantService.WhatsAppCredentials credentials, Map<String, Object> payload) {
         return whatsAppWebClient.post()
                 .uri(path)
                 .header("Authorization", "Bearer " + credentials.accessToken())
                 .bodyValue(payload)
                 .retrieve()
                 .toBodilessEntity()
-                .doOnError(e -> log.error("WhatsApp send failed: {}", e.getMessage()))
                 .then();
     }
 

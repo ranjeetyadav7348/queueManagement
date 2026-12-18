@@ -129,9 +129,48 @@ separate from the first, not anything in the application code path.
 ./mvnw test
 ```
 
-13 unit tests, all passing — signature verification, webhook payload parsing, wait
-estimate math, and `TenantContext`'s bypass-scoping behavior. None of them need
-Postgres/Redis running. What's *not* covered yet, and matters more than any unit test:
-an actual two-tenant run against a real Postgres confirming one tenant's queue never
-shows up in another's `/api/queue` response — that's an integration test (Testcontainers
-would be the natural fit) worth writing before trusting this with real patient data.
+16 unit tests, all passing — signature verification, webhook payload parsing, wait
+estimate math, slot generation (including a regression test for a real infinite-loop bug,
+see below), `TenantContext`'s bypass-scoping, and that `Doctor`'s password hash never
+serializes into JSON. None of them need Postgres/Redis running.
+
+### This has been run live, not just unit-tested
+
+Against a real PostgreSQL 18 + Redis (no Docker — Docker Desktop was broken in the
+environment this was built in, so it ran against a locally-installed Postgres and a
+portable Redis binary instead; `docker compose up` should work identically once Docker is
+available). The full flow was exercised through the actual HTTP endpoints: onboard two
+tenants, log in as each tenant's doctor, set availability, generate slots, drive a patient
+through the entire WhatsApp conversation via simulated webhook POSTs language → name → age
+→ sex → contact → doctor → slot, land a real `queue_entry` row, and confirm the outbound
+send actually reached `https://graph.facebook.com` (401, as expected with a dummy token —
+proving the call fires, which matters because of bug #1 below).
+
+That live run caught three real bugs unit tests had missed entirely, now fixed and
+regression-tested:
+
+1. **Every patient-facing WhatsApp message was a silent no-op.** `WhatsAppClient`'s send
+   methods returned `Mono<Void>`; `ConversationEngine` never subscribed to them. An
+   unsubscribed `Mono` never runs. Only `ReminderEngine` (which did call `.subscribe()`)
+   ever actually sent anything. Fixed by making the send methods `void` and subscribing
+   internally — there was never a reason for callers to compose on the reactive chain.
+2. **Slot generation could infinite-loop and OOM the JVM.** The per-day slot loop advanced
+   a `LocalTime` cursor with `.plusMinutes()`. `LocalTime` wraps at midnight, so an
+   availability window ending near midnight (e.g. `23:50`) made the cursor wrap to `00:00`,
+   which always compares as "still before" the end time — unbounded `Slot` object creation
+   until the heap gave out. Fixed by computing the slot count from
+   `Duration.between(start, end)` instead of a wrapping cursor.
+3. **`GET /api/doctors` leaked the bcrypt password hash** to any authenticated doctor in
+   the tenant — the controller serialized the JPA entity directly. Fixed with `@JsonIgnore`.
+
+Cross-tenant isolation was also verified two ways, not just asserted: directly via SQL
+with the `app.tenant_id` session GUC set to each tenant in turn (tenant 2's session saw
+zero of tenant 1's `queue_entry` rows despite them existing in the same table), and
+through the actual REST API logged in as each tenant's doctor (tenant 2's doctor got `[]`
+back from `GET /api/queue?doctorId=1`, tenant 1's own doctor ID).
+
+What's still *not* covered: this was manual, scripted verification in one session, not an
+automated integration test. Writing it as a Testcontainers-based test (spin up Postgres +
+Redis, run the same sequence, assert on the results) is the natural next step before
+trusting this further — the three bugs above are exactly the kind of thing that pure unit
+tests with mocks don't catch, and a real integration test would.

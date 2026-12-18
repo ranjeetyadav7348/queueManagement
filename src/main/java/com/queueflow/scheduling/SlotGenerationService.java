@@ -74,14 +74,20 @@ public class SlotGenerationService {
         if (slotRepository.existsByDoctorIdAndSlotDate(availability.getDoctorId(), date)) {
             return 0; // already materialized for this doctor/day
         }
-        List<Slot> slots = new ArrayList<>();
-        LocalTime cursor = availability.getStartTime();
-        while (cursor.plusMinutes(availability.getSlotMinutes()).compareTo(availability.getEndTime()) <= 0) {
-            LocalTime slotEnd = cursor.plusMinutes(availability.getSlotMinutes());
-            Slot slot = new Slot(availability.getDoctorId(), date, cursor, slotEnd, (short) 1);
+        // Slot count from total minutes, not a LocalTime cursor: LocalTime wraps at
+        // midnight, so a cursor that lands exactly on/near endTime (e.g. 23:50) would
+        // wrap to 00:00 on the next +slotMinutes step and compare as "still before
+        // endTime" forever - an infinite loop that OOMs the JVM generating slots.
+        long totalMinutes = java.time.Duration.between(availability.getStartTime(), availability.getEndTime()).toMinutes();
+        int slotCount = (int) (totalMinutes / availability.getSlotMinutes());
+
+        List<Slot> slots = new ArrayList<>(slotCount);
+        for (int i = 0; i < slotCount; i++) {
+            LocalTime start = availability.getStartTime().plusMinutes((long) i * availability.getSlotMinutes());
+            LocalTime end = start.plusMinutes(availability.getSlotMinutes());
+            Slot slot = new Slot(availability.getDoctorId(), date, start, end, (short) 1);
             slot.setTenantId(availability.getTenantId());
             slots.add(slot);
-            cursor = slotEnd;
         }
         slotRepository.saveAll(slots);
         return slots.size();

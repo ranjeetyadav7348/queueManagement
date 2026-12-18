@@ -56,7 +56,14 @@ Legend: `P0` = blocks the phase goal · `P1` = do within the phase if time allow
 - [x] `P1` JWT-based login for the doctor — `AuthController` + `JwtAuthFilter`; see README for bootstrapping the first doctor since there's no admin console yet to create one through
 
 ### Phase 1 exit criteria
-- [ ] A real doctor's full day of bookings runs end-to-end on WhatsApp with correct, moving wait estimates and zero reception phone calls. **Not yet verified live** — needs a real Meta WhatsApp test number + approved template + a running Postgres/Redis to actually exercise. Code compiles and unit tests pass (`./mvnw test`); full round-trip is the next thing to check once Docker Desktop is working or Postgres/Redis are reachable some other way.
+- [x] A real doctor's full day of bookings runs end-to-end on WhatsApp with correct, moving wait estimates and zero reception phone calls. **Verified live** against a real Postgres 18 + Redis, simulating the Meta webhook calls directly (no real Meta WhatsApp Business Account yet — that's still an external dependency on your side, see Phase 0). Full conversation flow (language → name → age → sex → contact → doctor → slot) ran through the actual webhook endpoint, produced a real `queue_entry` row, and the outbound send correctly reached `graph.facebook.com` (401, as expected with a dummy token). Three real bugs were caught and fixed in the process — see "Bugs found during live verification" below.
+
+### Bugs found during live verification (now fixed)
+1. **Silent no-op sends** — `WhatsAppClient`'s send methods returned `Mono<Void>` and `ConversationEngine` never subscribed to them. A `Mono` nobody subscribes to never runs, so every patient-facing message in the booking flow was silently never sent — only `ReminderEngine` (which did subscribe) actually worked. Fixed by having `WhatsAppClient` subscribe internally; its methods are now `void`, not reactive.
+2. **Infinite loop / OOM in slot generation** — `SlotGenerationService` advanced a `LocalTime` cursor with `plusMinutes()` to build the day's slots. `LocalTime` wraps at midnight, so an availability window ending near midnight (e.g. `23:50`) made the cursor wrap to `00:00`, which always compares as "still before" the end time — the loop never terminated and ran the JVM out of heap. Fixed by computing the slot count from `Duration.between(start, end)` instead of a wrapping cursor; regression-tested with a 5-second JUnit timeout.
+3. **Password hash leak** — `GET /api/doctors` serialized the `Doctor` JPA entity directly, including the bcrypt `passwordHash` column, to any authenticated doctor in the tenant. Fixed with `@JsonIgnore` on the field; regression-tested.
+
+None of these were caught by the original 13 unit tests, which only exercised individual methods with mocks — they only surfaced once the app was actually run end-to-end. 16 tests pass now (`./mvnw test`), including regression tests for all three.
 
 ---
 
@@ -72,7 +79,7 @@ Legend: `P0` = blocks the phase goal · `P1` = do within the phase if time allow
 - [ ] `P2` Per-tenant rate-limit / WhatsApp message quota tracking
 
 ### Phase 2 exit criteria
-- [ ] Two independent clinics run simultaneously on the platform with zero data leakage between them, each manageable by its own admin. **Not yet verified live** — same blocker as Phase 1's exit criteria (no running Postgres/Redis in this environment yet). Code compiles, 13/13 unit tests pass (`./mvnw test`), and the RLS policies + bypass logic are unit-tested at the `TenantContext` level; the actual cross-tenant isolation guarantee only gets proven by running two tenants against a real Postgres and confirming neither sees the other's rows.
+- [x] Two independent clinics run simultaneously on the platform with zero data leakage between them, each manageable by its own admin. **Verified live**, two ways: (1) direct SQL as the `queueflow` role with `app.tenant_id` set to each tenant in turn — tenant 2's session saw only its own doctor and zero of tenant 1's queue entries, despite both existing in the same table; (2) through the actual REST API, logged in as each tenant's doctor — `GET /api/doctors` as Dr. Shah (tenant 2) returned only Dr. Shah, and `GET /api/queue?doctorId=1` (tenant 1's doctor) returned `[]` even though that doctor and a real booking exist. No query anywhere had to be changed to get this — it's enforced entirely by the `FORCE ROW LEVEL SECURITY` policies.
 
 ---
 

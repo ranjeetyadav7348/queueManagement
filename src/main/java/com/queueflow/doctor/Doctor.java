@@ -1,5 +1,6 @@
 package com.queueflow.doctor;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -30,6 +31,7 @@ public class Doctor {
     @Column(name = "phone_number", length = 20, unique = true)
     private String phoneNumber;
 
+    @JsonIgnore // a bcrypt hash has no business leaving the server - GET /api/doctors serializes this entity directly
     @Column(name = "password_hash")
     private String passwordHash;
 
