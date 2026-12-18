@@ -110,7 +110,7 @@ separate from the first, not anything in the application code path.
 | Area | Status |
 |---|---|
 | WhatsApp webhook (verify + signed inbound, tenant-routed by phone_number_id) | Implemented |
-| Bilingual (EN/HI) conversation state machine | Implemented |
+| Conversation state machine (EN/HI/Tamil) | Implemented, tenant-scoped per phone number (see live-verification notes below for why that scoping matters) |
 | Doctor self-serve scheduling → slot generation | Implemented (nightly job loops all tenants + manual per-tenant trigger) |
 | Booking, queue numbering | Implemented |
 | Live wait estimate, recalibrated from actual consult times | Implemented |
@@ -127,6 +127,10 @@ separate from the first, not anything in the application code path.
 | Post-visit delivery (prescription/next-appointment) | Implemented — `POST /api/queue/entries/{id}/post-visit`. `documentUrl` must already be a publicly fetchable link; there's no file upload endpoint |
 | No-show prediction (morning nudge) | Implemented — `MorningConfirmationScheduler`, 07:00 daily, nudges only patients with prior no-shows |
 | Clinic analytics dashboard | Implemented — `GET /api/reports/analytics?from&to`: no-show rate, avg wait, and peak hour/day-of-week per doctor |
+| Multi-branch patient identity | Implemented, deliberately scoped down — `GET /api/platform/patients/{phone}` tells the *platform operator* which tenants a phone number has been seen at; it does not merge patient records or let one clinic see another's data |
+| Clustered scheduled jobs | Implemented — [ShedLock](https://github.com/lukas-krecan/ShedLock) on all three `@Scheduled` jobs, so running more than one app instance won't duplicate slot generation / no-show skips / morning nudges |
+| SMS fallback | **Not built, by decision** — WhatsApp-only is the product; see `PHASES.md` Phase 4 |
+| Billing/subscription plans | **Not built, decision only** — flat monthly fee per tenant recommended; see `PHASES.md` Phase 4 for the reasoning. No payment collection integration |
 
 ## Testing
 
@@ -134,7 +138,7 @@ separate from the first, not anything in the application code path.
 ./mvnw test
 ```
 
-23 unit tests, all passing — signature verification, webhook payload parsing, wait
+26 unit tests, all passing — signature verification, webhook payload parsing, wait
 estimate math, slot generation (including a regression test for a real infinite-loop bug,
 see below), `TenantContext`'s bypass-scoping, and that `Doctor`'s password hash never
 serializes into JSON. None of them need Postgres/Redis running.
@@ -210,3 +214,26 @@ Phase 3 section. One more thing was found and **deliberately left unfixed, flagg
 sending two WhatsApp messages for the same phone number without waiting for a reply can
 race on the Redis conversation session and silently skip a step — see `PHASES.md` for why
 and what the real fix would be (a per-phone-number lock around the session read-modify-write).
+
+### Phase 4 live run found two more bugs — one a repeat of Phase 3's lesson, one entirely new
+
+7. **ShedLock was completely non-functional on first deploy** — `permission denied for
+   table shedlock` on every scheduled tick. Same root cause as Phase 3's bug #4, showing
+   up again in a new place: migrations now run as a more-privileged role than the app, so
+   every table a migration creates belongs to *that* role with zero grants to the app's
+   own. Fixed with a new migration granting the app role explicit privileges on the two
+   tables Phase 4 added (`shedlock`, `patient_identity`), parameterized via a Flyway
+   placeholder rather than hardcoding the role name.
+8. **The same phone number texting two different clinics on the platform collided into
+   one conversation** — confirmed live: a reply sent to clinic B got silently processed
+   as an answer inside clinic A's still-in-progress booking. `ConversationSessionStore`'s
+   Redis key was scoped by phone number alone, with no tenant in it at all. This is the
+   one bug in the whole project that had nothing to do with Postgres, RLS, or
+   transactions — proof that "the database is tenant-isolated" doesn't automatically mean
+   the rest of the system is. Fixed by scoping the key with `TenantContext`'s tenantId;
+   regression-tested in `ConversationSessionStoreTest`, and re-verified live by replaying
+   the exact same two-clinic-one-phone-number scenario and confirming the sessions now
+   stay fully independent.
+
+Full writeup, including the exact repro and verification steps for both, is in
+`PHASES.md`'s Phase 4 section.

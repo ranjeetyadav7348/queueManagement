@@ -17,6 +17,7 @@ import java.util.Optional;
 public class PatientService {
 
     private final PatientRepository patientRepository;
+    private final PatientIdentityRepository patientIdentityRepository;
 
     public Optional<Patient> findByPhone(String phoneNumber) {
         return patientRepository.findByPhoneNumber(phoneNumber);
@@ -35,7 +36,9 @@ public class PatientService {
         patient.setSex(sex);
         patient.setPreferredLanguage(preferredLanguage);
         patient.setUpdatedAt(Instant.now());
-        return patientRepository.save(patient);
+        Patient saved = patientRepository.save(patient);
+        recordIdentitySighting(phoneNumber, TenantContext.getTenantId());
+        return saved;
     }
 
     @Transactional
@@ -43,5 +46,17 @@ public class PatientService {
         patient.setPreferredLanguage(language);
         patient.setUpdatedAt(Instant.now());
         return patientRepository.save(patient);
+    }
+
+    /**
+     * Platform-wide, not tenant-scoped (see PatientIdentity) - just enough to answer
+     * "has this phone number used QueueFlow before, anywhere?" without exposing any
+     * clinic's actual patient data to another.
+     */
+    private void recordIdentitySighting(String phoneNumber, Long tenantId) {
+        PatientIdentity identity = patientIdentityRepository.findByPhoneNumberAndTenantId(phoneNumber, tenantId)
+                .orElseGet(() -> new PatientIdentity(phoneNumber, tenantId));
+        identity.setLastSeenAt(Instant.now());
+        patientIdentityRepository.save(identity);
     }
 }

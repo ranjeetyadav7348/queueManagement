@@ -1,6 +1,7 @@
 package com.queueflow.conversation;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.queueflow.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -43,7 +44,15 @@ public class ConversationSessionStore {
         return objectMapper.readValue(json, ConversationSession.class);
     }
 
+    /**
+     * Scoped by tenant, not just phone number: the same real person can text two
+     * different clinics on the platform from the same WhatsApp number, and each clinic's
+     * conversation state has to be fully independent - a real bug once had these collide,
+     * where tenant B's messages got silently processed as replies to tenant A's
+     * in-progress session. TenantContext is always set by this point (the webhook
+     * controller sets it before ever calling into ConversationEngine).
+     */
     private String key(String phoneNumber) {
-        return KEY_PREFIX + phoneNumber;
+        return KEY_PREFIX + TenantContext.getTenantId() + ":" + phoneNumber;
     }
 }

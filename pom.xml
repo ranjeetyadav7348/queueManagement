@@ -88,6 +88,22 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- Without this, running more than one app instance duplicates every @Scheduled
+             job's work (double slot generation, double no-show skips, double morning
+             nudges) - each instance's JVM-local @Scheduled has no idea another instance
+             exists. ShedLock uses a Postgres row as a distributed mutex so only one
+             instance actually runs a given job per tick. -->
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-spring</artifactId>
+            <version>5.16.0</version>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-provider-jdbc-template</artifactId>
+            <version>5.16.0</version>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

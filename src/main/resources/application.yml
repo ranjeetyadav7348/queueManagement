@@ -27,6 +27,11 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:queueflow}
     user: ${DB_MIGRATOR_USER:${DB_USER:queueflow}}
     password: ${DB_MIGRATOR_PASSWORD:${DB_PASSWORD:queueflow}}
+    placeholders:
+      # Lets a migration GRANT privileges to the app's actual runtime role (see V6) without
+      # hardcoding it - needed whenever the migrator role differs from the app role, since
+      # tables it creates are owned by it, not by the app.
+      appRole: ${DB_USER:queueflow}
   data:
     redis:
       host: ${REDIS_HOST:localhost}

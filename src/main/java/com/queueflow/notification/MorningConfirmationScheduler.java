@@ -10,6 +10,7 @@ import com.queueflow.tenant.TenantService;
 import com.queueflow.whatsapp.WhatsAppClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -38,6 +39,7 @@ public class MorningConfirmationScheduler {
     private final TenantService tenantService;
 
     @Scheduled(cron = "0 0 7 * * *") // 07:00 every day
+    @SchedulerLock(name = "morning-confirmation-nudges", lockAtMostFor = "30m", lockAtLeastFor = "1m")
     public void sendMorningNudges() {
         for (Long tenantId : tenantService.listActiveTenantIds()) {
             TenantContext.setTenantId(tenantId);

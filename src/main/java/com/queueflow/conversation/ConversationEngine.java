@@ -71,6 +71,7 @@ public class ConversationEngine {
     private void handleLanguageSelect(ConversationSession session, String input) {
         String language = switch (input) {
             case "lang:hi" -> "hi";
+            case "lang:ta" -> "ta";
             default -> "en";
         };
         session.setLanguage(language);
@@ -311,14 +312,23 @@ public class ConversationEngine {
     private void sendLanguagePrompt(String phoneNumber) {
         whatsAppClient.sendInteractiveButtons(phoneNumber, Messages.get("language_prompt", "en"),
                 List.of(new WhatsAppClient.Button("lang:en", "English"),
-                        new WhatsAppClient.Button("lang:hi", "हिंदी")));
+                        new WhatsAppClient.Button("lang:hi", "हिंदी"),
+                        new WhatsAppClient.Button("lang:ta", "தமிழ்")));
     }
 
     private String yesLabel(String language) {
-        return "hi".equals(language) ? "हाँ" : "Yes";
+        return switch (language) {
+            case "hi" -> "हाँ";
+            case "ta" -> "ஆம்";
+            default -> "Yes";
+        };
     }
 
     private String noLabel(String language) {
-        return "hi".equals(language) ? "नहीं" : "No";
+        return switch (language) {
+            case "hi" -> "नहीं";
+            case "ta" -> "இல்லை";
+            default -> "No";
+        };
     }
 }

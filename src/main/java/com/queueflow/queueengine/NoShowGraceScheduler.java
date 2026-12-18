@@ -5,6 +5,7 @@ import com.queueflow.tenant.TenantContext;
 import com.queueflow.tenant.TenantService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -30,6 +31,7 @@ public class NoShowGraceScheduler {
     private final TenantService tenantService;
 
     @Scheduled(fixedDelay = 60_000)
+    @SchedulerLock(name = "no-show-grace-check", lockAtMostFor = "2m", lockAtLeastFor = "10s")
     public void checkGracePeriods() {
         for (Long tenantId : tenantService.listActiveTenantIds()) {
             TenantContext.setTenantId(tenantId);

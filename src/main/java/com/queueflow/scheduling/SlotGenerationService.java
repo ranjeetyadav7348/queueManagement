@@ -6,6 +6,7 @@ import com.queueflow.tenant.TenantContext;
 import com.queueflow.tenant.TenantService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +37,7 @@ public class SlotGenerationService {
     private final TenantService tenantService;
 
     @Scheduled(cron = "0 0 1 * * *") // 01:00 every day
+    @SchedulerLock(name = "slot-generation-rolling-window", lockAtMostFor = "55m", lockAtLeastFor = "1m")
     public void generateRollingWindow() {
         LocalDate today = LocalDate.now();
         LocalDate toExclusive = today.plusDays(ROLLING_WINDOW_DAYS);
