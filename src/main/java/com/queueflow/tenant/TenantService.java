@@ -29,6 +29,18 @@ public class TenantService {
         return tenantRepository.findByActiveTrue().stream().map(Tenant::getId).toList();
     }
 
+    public Tenant getTenant(Long tenantId) {
+        return tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new IllegalStateException("Tenant not found: " + tenantId));
+    }
+
+    @Transactional
+    public Tenant updateUpiVpa(Long tenantId, String upiVpa) {
+        Tenant tenant = getTenant(tenantId);
+        tenant.setUpiVpa(upiVpa);
+        return tenantRepository.save(tenant);
+    }
+
     /** Falls back to the platform-wide default (application.yml) when a tenant hasn't set its own token/number yet. */
     public WhatsAppCredentials resolveWhatsAppCredentials(Long tenantId) {
         if (tenantId == null) {

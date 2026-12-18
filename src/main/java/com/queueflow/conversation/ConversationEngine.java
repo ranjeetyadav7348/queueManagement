@@ -37,6 +37,7 @@ public class ConversationEngine {
     private final DoctorService doctorService;
     private final SlotRepository slotRepository;
     private final QueueService queueService;
+    private final com.queueflow.tenant.TenantService tenantService;
 
     public void handleInbound(InboundMessage message) {
         String phone = message.fromPhoneNumber();
@@ -204,6 +205,23 @@ public class ConversationEngine {
 
         whatsAppClient.sendText(session.getPhoneNumber(), Messages.format("booking_confirmed", session.getLanguage(),
                 doctor.getName(), slot.getStartTime().format(TIME_FMT), slot.getEndTime().format(TIME_FMT), entry.getQueueNumber()));
+
+        if (entry.getPaymentStatus() == com.queueflow.queueengine.PaymentStatus.PENDING) {
+            sendPaymentLink(session, entry);
+        }
+    }
+
+    private void sendPaymentLink(ConversationSession session, QueueEntry entry) {
+        com.queueflow.tenant.Tenant tenant = tenantService.getTenant(entry.getTenantId());
+        if (tenant.getUpiVpa() == null || tenant.getUpiVpa().isBlank()) {
+            log.warn("Doctor {} has a consult fee configured but tenant {} has no UPI VPA set - skipping payment link",
+                    entry.getDoctorId(), entry.getTenantId());
+            return;
+        }
+        String link = com.queueflow.payment.UpiLinkGenerator.build(
+                tenant.getUpiVpa(), tenant.getName(), entry.getConsultFeePaise(), "Consult fee #" + entry.getQueueNumber());
+        String rupees = java.math.BigDecimal.valueOf(entry.getConsultFeePaise(), 2).toPlainString();
+        whatsAppClient.sendText(session.getPhoneNumber(), Messages.format("payment_required", session.getLanguage(), rupees, link));
     }
 
     private void handlePostConfirmation(ConversationSession session, String input) {

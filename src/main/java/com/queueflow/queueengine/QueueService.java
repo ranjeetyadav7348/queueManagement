@@ -1,5 +1,7 @@
 package com.queueflow.queueengine;
 
+import com.queueflow.doctor.Doctor;
+import com.queueflow.doctor.DoctorRepository;
 import com.queueflow.scheduling.Slot;
 import com.queueflow.scheduling.SlotRepository;
 import com.queueflow.tenant.TenantContext;
@@ -11,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -22,6 +25,7 @@ public class QueueService {
 
     private final QueueEntryRepository queueEntryRepository;
     private final SlotRepository slotRepository;
+    private final DoctorRepository doctorRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -34,13 +38,38 @@ public class QueueService {
         slot.setBookedCount((short) (slot.getBookedCount() + 1));
         slotRepository.save(slot);
 
-        int nextNumber = queueEntryRepository.findMaxQueueNumberForDoctorOnDate(doctorId, slot.getSlotDate()) + 1;
-        QueueEntry entry = new QueueEntry(doctorId, patientId, slotId, nextNumber);
-        entry.setTenantId(TenantContext.getTenantId());
-        entry = queueEntryRepository.save(entry);
-
-        publishChange(doctorId, slot.getSlotDate(), entry.getId());
+        QueueEntry entry = createEntry(doctorId, patientId, slotId, slot.getSlotDate(), QueueSource.WHATSAPP);
+        publishChangeForEntry(entry);
         return entry;
+    }
+
+    /**
+     * Front desk adds a walk-in directly into today's live queue alongside WhatsApp
+     * bookings - same queue, same numbering, no separate line (PRD §6 walk-in merge).
+     * No slot to reserve, so the entry starts ARRIVED (they're physically present).
+     */
+    @Transactional
+    public QueueEntry bookWalkIn(Long doctorId, Long patientId) {
+        QueueEntry entry = createEntry(doctorId, patientId, null, LocalDate.now(), QueueSource.WALK_IN);
+        entry.setArrivedAt(Instant.now());
+        entry.setStatus(QueueStatus.ARRIVED);
+        entry = queueEntryRepository.save(entry);
+        publishChangeForEntry(entry);
+        return entry;
+    }
+
+    private QueueEntry createEntry(Long doctorId, Long patientId, Long slotId, LocalDate visitDate, QueueSource source) {
+        int nextNumber = queueEntryRepository.findMaxQueueNumberForDoctorOnDate(doctorId, visitDate) + 1;
+        QueueEntry entry = new QueueEntry(doctorId, patientId, slotId, visitDate, nextNumber);
+        entry.setTenantId(TenantContext.getTenantId());
+        entry.setSource(source);
+
+        Doctor doctor = doctorRepository.findById(doctorId).orElseThrow(() -> new IllegalArgumentException("Doctor not found: " + doctorId));
+        if (doctor.getConsultFeePaise() != null && doctor.getConsultFeePaise() > 0) {
+            entry.setConsultFeePaise(doctor.getConsultFeePaise());
+            entry.setPaymentStatus(PaymentStatus.PENDING);
+        }
+        return queueEntryRepository.save(entry);
     }
 
     @Transactional
@@ -57,11 +86,11 @@ public class QueueService {
         return entry;
     }
 
-    /** Doctor console "call next": picks the earliest not-yet-called pending entry. */
+    /** Doctor console "call next": picks the earliest not-yet-called pending entry, priority lanes first. */
     @Transactional
     public QueueEntry callNext(Long doctorId) {
         QueueEntry entry = queueEntryRepository
-                .findFirstByDoctorIdAndStatusInOrderByQueueNumberAsc(doctorId, PENDING_STATUSES)
+                .findFirstByDoctorIdAndStatusInOrderByPriorityDescQueueNumberAsc(doctorId, PENDING_STATUSES)
                 .orElseThrow(() -> new IllegalStateException("No pending patients for doctor " + doctorId));
 
         entry.setCalledAt(Instant.now());
@@ -113,12 +142,32 @@ public class QueueService {
         QueueEntry entry = getOrThrow(queueEntryId);
         entry.setStatus(QueueStatus.CANCELLED);
         queueEntryRepository.save(entry);
-        slotRepository.findById(entry.getSlotId()).ifPresent(slot -> {
-            slot.setBookedCount((short) Math.max(0, slot.getBookedCount() - 1));
-            slotRepository.save(slot);
-        });
+        if (entry.getSlotId() != null) {
+            slotRepository.findById(entry.getSlotId()).ifPresent(slot -> {
+                slot.setBookedCount((short) Math.max(0, slot.getBookedCount() - 1));
+                slotRepository.save(slot);
+            });
+        }
         publishChangeForEntry(entry);
         return entry;
+    }
+
+    /** Flags a patient for priority calling - see QueueEntry.priority for why queueNumber itself never changes. */
+    @Transactional
+    public QueueEntry markPriority(Long queueEntryId, String reason) {
+        QueueEntry entry = getOrThrow(queueEntryId);
+        entry.setPriority(true);
+        entry.setPriorityReason(reason);
+        queueEntryRepository.save(entry);
+        publishChangeForEntry(entry);
+        return entry;
+    }
+
+    @Transactional
+    public QueueEntry markPaid(Long queueEntryId) {
+        QueueEntry entry = getOrThrow(queueEntryId);
+        entry.setPaymentStatus(PaymentStatus.PAID);
+        return queueEntryRepository.save(entry);
     }
 
     public List<QueueEntry> findActiveForPatient(Long patientId) {
@@ -132,12 +181,7 @@ public class QueueService {
     }
 
     private void publishChangeForEntry(QueueEntry entry) {
-        slotRepository.findById(entry.getSlotId())
-                .map(Slot::getSlotDate)
-                .ifPresent(date -> publishChange(entry.getDoctorId(), date, entry.getId()));
-    }
-
-    private void publishChange(Long doctorId, java.time.LocalDate date, Long entryId) {
-        eventPublisher.publishEvent(new QueueStatusChangedEvent(doctorId, date, entryId));
+        eventPublisher.publishEvent(new QueueStatusChangedEvent(
+                entry.getTenantId(), entry.getDoctorId(), entry.getVisitDate(), entry.getId()));
     }
 }

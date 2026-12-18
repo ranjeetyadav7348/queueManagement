@@ -36,7 +36,7 @@ public class DailyReportService {
     }
 
     private DoctorDaySummary summarizeForDoctor(Doctor doctor, LocalDate date) {
-        List<QueueEntry> entries = queueEntryRepository.findForDoctorOnDate(doctor.getId(), date);
+        List<QueueEntry> entries = queueEntryRepository.findByDoctorIdAndVisitDateOrderByQueueNumberAsc(doctor.getId(), date);
 
         int seen = countByStatus(entries, QueueStatus.DONE);
         int noShow = countByStatus(entries, QueueStatus.NO_SHOW);

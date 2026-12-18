@@ -57,6 +57,9 @@ public final class Messages {
             Map.entry("fallback_restart", Map.of(
                     "en", "Sorry, I didn't understand that. Let's start again - send any message to begin booking.",
                     "hi", "माफ़ कीजिए, मैं समझ नहीं पाया। फिर से शुरू करते हैं - बुकिंग शुरू करने के लिए कोई भी संदेश भेजें।")),
+            Map.entry("payment_required", Map.of(
+                    "en", "Consult fee: ₹%s. Pay via UPI: %s",
+                    "hi", "परामर्श शुल्क: ₹%s। UPI से भुगतान करें: %s")),
             Map.entry("cancel_confirmed", Map.of(
                     "en", "Your booking has been cancelled. Send any message to book again.",
                     "hi", "आपकी बुकिंग रद्द कर दी गई है। फिर से बुक करने के लिए कोई भी संदेश भेजें।")),

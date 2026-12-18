@@ -48,4 +48,12 @@ public class DoctorController {
     public List<DoctorAvailability> getAvailability(@PathVariable Long doctorId) {
         return doctorService.getAvailability(doctorId);
     }
+
+    public record ConsultFeeRequest(Long feePaise) {}
+
+    /** Null/zero feePaise turns fee collection off for this doctor. */
+    @PatchMapping("/{doctorId}/consult-fee")
+    public ResponseEntity<Doctor> setConsultFee(@PathVariable Long doctorId, @RequestBody ConsultFeeRequest request) {
+        return ResponseEntity.ok(doctorService.setConsultFee(doctorId, request.feePaise()));
+    }
 }

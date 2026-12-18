@@ -75,6 +75,18 @@ public class WhatsAppClient {
     }
 
     /**
+     * Post-visit delivery: prescription photo/PDF straight to the same thread the patient
+     * already booked through. documentUrl must be publicly fetchable - Meta's servers
+     * download it, there's no file upload endpoint on our side (PRD §6, Phase 3).
+     */
+    public void sendDocument(String toPhoneNumber, String documentUrl, String caption, String filename) {
+        Map<String, Object> payload = baseMessage(toPhoneNumber);
+        payload.put("type", "document");
+        payload.put("document", Map.of("link", documentUrl, "caption", caption, "filename", filename));
+        post(payload);
+    }
+
+    /**
      * Proactive, outside-session-window send. templateName must already be Meta-approved.
      * Takes an explicit tenantId (rather than reading TenantContext) because the reminder
      * engine runs from a background scheduler/event listener where the context is still

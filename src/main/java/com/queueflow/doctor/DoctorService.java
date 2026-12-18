@@ -57,4 +57,12 @@ public class DoctorService {
     public List<DoctorAvailability> getAvailability(Long doctorId) {
         return availabilityRepository.findByDoctorIdAndActiveTrue(doctorId);
     }
+
+    /** Null or zero disables fee collection for this doctor - new bookings skip the UPI-link step entirely. */
+    @Transactional
+    public Doctor setConsultFee(Long doctorId, Long feePaise) {
+        Doctor doctor = getDoctor(doctorId);
+        doctor.setConsultFeePaise(feePaise);
+        return doctorRepository.save(doctor);
+    }
 }

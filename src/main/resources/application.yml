@@ -15,6 +15,18 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    # FORCE ROW LEVEL SECURITY is enforced on the Postgres ROLE, not on which Java
+    # DataSource/wrapper issued the query - the app's runtime role owns these tables, so
+    # even a plain, unwrapped connection as that same role still gets RLS-filtered with no
+    # tenant context set (a migration's own UPDATE backfill included). The actual fix is a
+    # separate, more privileged role for migrations: a superuser bypasses RLS outright;
+    # in a real deployment, prefer a dedicated role with just the BYPASSRLS attribute
+    # instead of handing migrations full superuser rights. Defaults to the app's own
+    # credentials when no migrator-specific ones are set, so this is zero-config until a
+    # migration actually needs the extra privilege.
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:queueflow}
+    user: ${DB_MIGRATOR_USER:${DB_USER:queueflow}}
+    password: ${DB_MIGRATOR_PASSWORD:${DB_PASSWORD:queueflow}}
   data:
     redis:
       host: ${REDIS_HOST:localhost}

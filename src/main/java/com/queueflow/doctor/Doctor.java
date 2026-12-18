@@ -35,6 +35,10 @@ public class Doctor {
     @Column(name = "password_hash")
     private String passwordHash;
 
+    /** Null/zero means no fee is collected for this doctor - the UPI-link flow is skipped entirely. */
+    @Column(name = "consult_fee_paise")
+    private Long consultFeePaise;
+
     @Column(nullable = false)
     private boolean active = true;
 

@@ -121,7 +121,12 @@ separate from the first, not anything in the application code path.
 | Platform admin (tenant onboarding) | Implemented, secret-header-guarded — **no real login, replace before this is more than you running it** |
 | Clinic admin console | **REST APIs only** (`DoctorController`, `QueueController`, `GET /api/reports/daily`); no frontend was built for any console |
 | Per-tenant WhatsApp number | Implemented — `tenant.whatsapp_phone_number_id` / `whatsapp_access_token`, falls back to the platform default in `application.yml` if a tenant hasn't set its own |
-| Payments, walk-in merge, priority lanes, analytics dashboard | Not started — Phase 3 in `PHASES.md` |
+| Walk-in merge | Implemented — `POST /api/queue/doctors/{id}/walk-in`, same queue/numbering as WhatsApp bookings |
+| Priority lanes | Implemented — `POST /api/queue/entries/{id}/priority`; ranks by `(priority desc, queueNumber asc)` everywhere wait/calling order is computed, never by renumbering |
+| Consult-fee collection (UPI link) | Implemented — `PATCH /api/doctors/{id}/consult-fee`, `PATCH /api/tenant/upi-vpa`, `POST /api/queue/entries/{id}/mark-paid`. No PSP webhook/reconciliation — a link plus a front-desk-confirmed paid flag, nothing more |
+| Post-visit delivery (prescription/next-appointment) | Implemented — `POST /api/queue/entries/{id}/post-visit`. `documentUrl` must already be a publicly fetchable link; there's no file upload endpoint |
+| No-show prediction (morning nudge) | Implemented — `MorningConfirmationScheduler`, 07:00 daily, nudges only patients with prior no-shows |
+| Clinic analytics dashboard | Implemented — `GET /api/reports/analytics?from&to`: no-show rate, avg wait, and peak hour/day-of-week per doctor |
 
 ## Testing
 
@@ -129,7 +134,7 @@ separate from the first, not anything in the application code path.
 ./mvnw test
 ```
 
-16 unit tests, all passing — signature verification, webhook payload parsing, wait
+23 unit tests, all passing — signature verification, webhook payload parsing, wait
 estimate math, slot generation (including a regression test for a real infinite-loop bug,
 see below), `TenantContext`'s bypass-scoping, and that `Doctor`'s password hash never
 serializes into JSON. None of them need Postgres/Redis running.
@@ -174,3 +179,34 @@ automated integration test. Writing it as a Testcontainers-based test (spin up P
 Redis, run the same sequence, assert on the results) is the natural next step before
 trusting this further — the three bugs above are exactly the kind of thing that pure unit
 tests with mocks don't catch, and a real integration test would.
+
+### Phase 3 live run found two more bugs — both structural, both fixed
+
+Building and live-testing walk-in merge, priority lanes, consult-fee collection,
+post-visit delivery, and analytics surfaced two bugs that no amount of mocked unit
+testing would have caught, since both are about how Postgres and Spring's transaction
+machinery actually behave under this app's specific setup:
+
+4. **A migration's own data backfill got silently filtered to zero rows by the very
+   row-level security it needed to work around**, then failed loudly when the following
+   `SET NOT NULL` found the column still full of nulls. `FORCE ROW LEVEL SECURITY` applies
+   to the table-owning *role*, not to which Java `DataSource` object issues the query — so
+   swapping in an unwrapped `DataSource` for Flyway (the first fix attempted) changed
+   nothing. The real fix: migrations now run with their own, more-privileged credentials
+   (`DB_MIGRATOR_USER`/`DB_MIGRATOR_PASSWORD`, defaulting to the app's own when unset) — a
+   real deployment should use a role with just `BYPASSRLS`, not a full superuser.
+5. **Every reminder/notification write silently lost its generated ID and never
+   persisted** — confirmed live by adding diagnostic logging and watching
+   `existsById(null)` throw, after the code had already logged "saved" with no exception.
+   `ReminderEngine`'s `@TransactionalEventListener(AFTER_COMMIT)` was firing synchronously
+   *nested inside* the triggering transaction's own `commit()` call — new writes started
+   from there landed in a half-torn-down resource state where Hibernate's `IDENTITY` key
+   generation came back null. Fixed by making the listener `@Async`, which in turn meant
+   `QueueStatusChangedEvent` had to start carrying `tenantId` explicitly, since
+   `TenantContext` (a `ThreadLocal`) starts empty on the fresh thread `@Async` runs on.
+
+Full writeup of both, including exactly how they were diagnosed, is in `PHASES.md`'s
+Phase 3 section. One more thing was found and **deliberately left unfixed, flagged**:
+sending two WhatsApp messages for the same phone number without waiting for a reply can
+race on the Redis conversation session and silently skip a step — see `PHASES.md` for why
+and what the real fix would be (a per-phone-number lock around the session read-modify-write).

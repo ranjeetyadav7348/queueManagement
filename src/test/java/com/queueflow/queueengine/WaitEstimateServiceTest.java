@@ -2,8 +2,6 @@ package com.queueflow.queueengine;
 
 import com.queueflow.config.QueueflowProperties;
 import com.queueflow.doctor.DoctorAvailabilityRepository;
-import com.queueflow.scheduling.Slot;
-import com.queueflow.scheduling.SlotRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -11,9 +9,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
@@ -22,35 +18,36 @@ import static org.mockito.Mockito.when;
 class WaitEstimateServiceTest {
 
     @Mock private QueueEntryRepository queueEntryRepository;
-    @Mock private SlotRepository slotRepository;
     @Mock private DoctorAvailabilityRepository availabilityRepository;
 
     private WaitEstimateService service;
+    private final LocalDate today = LocalDate.now();
 
     @BeforeEach
     void setUp() {
         QueueflowProperties.Queue queueProps = new QueueflowProperties.Queue(10, 5, List.of(30, 20));
         QueueflowProperties properties = new QueueflowProperties(null, queueProps, null, null);
-        service = new WaitEstimateService(queueEntryRepository, slotRepository, availabilityRepository, properties);
+        service = new WaitEstimateService(queueEntryRepository, availabilityRepository, properties);
+    }
+
+    private QueueEntry entry(long id, int queueNumber, QueueStatus status) {
+        QueueEntry e = new QueueEntry(1L, 100L + id, 10L, today, queueNumber);
+        e.setId(id);
+        e.setStatus(status);
+        return e;
     }
 
     @Test
     void countsOnlyPendingPatientsAheadAndUsesActualConsultTimes() {
-        LocalDate today = LocalDate.now();
-        Slot slot = new Slot(1L, today, LocalTime.of(9, 0), LocalTime.of(9, 10), (short) 1);
-        when(slotRepository.findById(10L)).thenReturn(Optional.of(slot));
+        QueueEntry ahead = entry(1, 1, QueueStatus.BOOKED);
 
-        QueueEntry ahead = new QueueEntry(1L, 100L, 10L, 1);
-        ahead.setStatus(QueueStatus.BOOKED);
-
-        QueueEntry alreadyDone = new QueueEntry(1L, 101L, 10L, 2);
-        alreadyDone.setStatus(QueueStatus.DONE);
+        QueueEntry alreadyDone = entry(2, 2, QueueStatus.DONE);
         alreadyDone.setConsultDurationSeconds(600); // this doctor is actually taking 10 min/patient today
 
-        QueueEntry target = new QueueEntry(1L, 102L, 10L, 3);
-        target.setStatus(QueueStatus.BOOKED);
+        QueueEntry target = entry(3, 3, QueueStatus.BOOKED);
 
-        when(queueEntryRepository.findForDoctorOnDate(1L, today)).thenReturn(List.of(ahead, alreadyDone, target));
+        when(queueEntryRepository.findByDoctorIdAndVisitDateOrderByQueueNumberAsc(1L, today))
+                .thenReturn(List.of(ahead, alreadyDone, target));
 
         WaitEstimateService.Estimate estimate = service.estimateFor(target);
 
@@ -60,21 +57,37 @@ class WaitEstimateServiceTest {
 
     @Test
     void fallsBackToConfiguredDefaultSlotLengthWhenNoCompletedConsultsYet() {
-        LocalDate today = LocalDate.now();
-        Slot slot = new Slot(1L, today, LocalTime.of(9, 0), LocalTime.of(9, 10), (short) 1);
-        when(slotRepository.findById(10L)).thenReturn(Optional.of(slot));
         when(availabilityRepository.findByDoctorIdAndActiveTrue(1L)).thenReturn(List.of());
 
-        QueueEntry ahead = new QueueEntry(1L, 100L, 10L, 1);
-        ahead.setStatus(QueueStatus.ARRIVED);
-        QueueEntry target = new QueueEntry(1L, 101L, 10L, 2);
-        target.setStatus(QueueStatus.BOOKED);
+        QueueEntry ahead = entry(1, 1, QueueStatus.ARRIVED);
+        QueueEntry target = entry(2, 2, QueueStatus.BOOKED);
 
-        when(queueEntryRepository.findForDoctorOnDate(1L, today)).thenReturn(List.of(ahead, target));
+        when(queueEntryRepository.findByDoctorIdAndVisitDateOrderByQueueNumberAsc(1L, today))
+                .thenReturn(List.of(ahead, target));
 
         WaitEstimateService.Estimate estimate = service.estimateFor(target);
 
         assertEquals(1, estimate.patientsAhead());
         assertEquals(10, estimate.estimatedWaitMinutes()); // falls back to queueflow.queue.default-slot-minutes = 10
+    }
+
+    @Test
+    void priorityPatientIsNotCountedBehindANonPriorityPatientAheadOfThemInQueueNumber() {
+        // booked 1st, no priority flag - should NOT block a later priority patient
+        QueueEntry earlyNonPriority = entry(1, 1, QueueStatus.BOOKED);
+        // booked 3rd, flagged priority - still counts as ahead of a later non-priority patient
+        QueueEntry laterPriority = entry(2, 3, QueueStatus.BOOKED);
+        laterPriority.setPriority(true);
+        laterPriority.setPriorityReason("SENIOR_CITIZEN");
+
+        when(availabilityRepository.findByDoctorIdAndActiveTrue(1L)).thenReturn(List.of());
+        when(queueEntryRepository.findByDoctorIdAndVisitDateOrderByQueueNumberAsc(1L, today))
+                .thenReturn(List.of(earlyNonPriority, laterPriority));
+
+        WaitEstimateService.Estimate priorityEstimate = service.estimateFor(laterPriority);
+        assertEquals(0, priorityEstimate.patientsAhead(), "priority patient outranks the earlier non-priority booking");
+
+        WaitEstimateService.Estimate nonPriorityEstimate = service.estimateFor(earlyNonPriority);
+        assertEquals(1, nonPriorityEstimate.patientsAhead(), "non-priority patient is behind the priority one regardless of booking order");
     }
 }

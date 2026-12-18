@@ -6,11 +6,12 @@ import com.queueflow.queueengine.QueueEntry;
 import com.queueflow.queueengine.QueueEntryRepository;
 import com.queueflow.queueengine.QueueStatusChangedEvent;
 import com.queueflow.queueengine.WaitEstimateService;
+import com.queueflow.tenant.TenantContext;
 import com.queueflow.whatsapp.WhatsAppClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -21,6 +22,17 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *
  * T-30/T-20 sends use pre-approved WhatsApp templates (PRD §9): they're proactive and
  * often outside the 24h session window, so free-form text is not an option here.
+ *
+ * {@code @Async} matters here, not just as a performance nicety: {@code AFTER_COMMIT}
+ * fires synchronously inside the committing transaction's own {@code commit()} call stack
+ * (via {@code afterCompletion()}), while Spring is still tearing down that transaction's
+ * resources. Any new DB write started from there - like this class's own {@code save()}
+ * calls - runs in a half-cleaned-up resource state where Hibernate's IDENTITY key
+ * generation silently comes back null. Running this handler on its own thread via
+ * {@code @Async} (see {@code @EnableAsync} on the application class) lets the original
+ * transaction's commit() return completely before this one starts its own fresh
+ * transactions - confirmed by reproducing the null-ID failure without this annotation and
+ * seeing it disappear with it.
  */
 @Component
 @RequiredArgsConstructor
@@ -36,14 +48,26 @@ public class ReminderEngine {
     private final com.queueflow.doctor.DoctorRepository doctorRepository;
     private final WhatsAppClient whatsAppClient;
 
+    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onQueueStatusChanged(QueueStatusChangedEvent event) {
-        queueEntryRepository.findForDoctorOnDate(event.doctorId(), event.date()).stream()
-                .filter(e -> e.getStatus().isPending())
-                .forEach(this::evaluateAndNotify);
+        // @Async runs this on a fresh thread - TenantContext is a ThreadLocal and starts
+        // empty here, so every RLS-protected query below needs it set explicitly from the
+        // event rather than assuming it's still whatever the originating request had.
+        TenantContext.setTenantId(event.tenantId());
+        try {
+            queueEntryRepository.findByDoctorIdAndVisitDateOrderByQueueNumberAsc(event.doctorId(), event.date()).stream()
+                    .filter(e -> e.getStatus().isPending())
+                    .forEach(this::evaluateAndNotify);
+        } finally {
+            TenantContext.clear();
+        }
     }
 
-    @Transactional
+    // Not @Transactional itself (self-invocation from onQueueStatusChanged wouldn't honor
+    // it anyway) - each repository call below gets its own transaction from Spring Data,
+    // which is exactly what's needed now that this runs on a fresh async thread with no
+    // ambient transaction to nest inside of.
     void evaluateAndNotify(QueueEntry entry) {
         WaitEstimateService.Estimate estimate = waitEstimateService.estimateFor(entry);
 
