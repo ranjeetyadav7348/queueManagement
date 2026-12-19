@@ -31,9 +31,12 @@ public class WhatsAppWebhookController {
             @RequestParam("hub.verify_token") String verifyToken,
             @RequestParam("hub.challenge") String challenge) {
 
+        log.info("Webhook verification handshake received: mode={}", mode);
         if ("subscribe".equals(mode) && properties.whatsapp().verifyToken().equals(verifyToken)) {
+            log.info("Webhook verification succeeded");
             return ResponseEntity.ok(challenge);
         }
+        log.warn("Webhook verification failed: mode={}, token matched={}", mode, properties.whatsapp().verifyToken().equals(verifyToken));
         return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
     }
 
@@ -49,7 +52,9 @@ public class WhatsAppWebhookController {
 
         try {
             WebhookPayload payload = objectMapper.readValue(rawBody, WebhookPayload.class);
-            for (InboundMessage.ValueGroup group : InboundMessage.groupsFromPayload(payload)) {
+            var groups = InboundMessage.groupsFromPayload(payload);
+            log.info("Webhook delivery received: {} message group(s)", groups.size());
+            for (InboundMessage.ValueGroup group : groups) {
                 routeGroupToTenant(group);
             }
         } catch (Exception e) {
@@ -71,6 +76,7 @@ public class WhatsAppWebhookController {
                     group.phoneNumberId(), group.messages().size());
             return;
         }
+        log.info("Routing {} message(s) to tenant {} ({})", group.messages().size(), tenant.getId(), tenant.getName());
         TenantContext.setTenantId(tenant.getId());
         try {
             group.messages().forEach(conversationEngine::handleInbound);
