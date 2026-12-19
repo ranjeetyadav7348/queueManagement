@@ -123,7 +123,12 @@ public class WhatsAppClient {
         String path = "/%s/%s/messages".formatted(properties.whatsapp().graphApiVersion(), credentials.phoneNumberId());
         send(path, credentials, payload).subscribe(
                 v -> {},
-                error -> log.error("WhatsApp send failed: {}", error.getMessage())
+                error -> {
+                    String detail = error instanceof org.springframework.web.reactive.function.client.WebClientResponseException wcre
+                            ? wcre.getResponseBodyAsString()
+                            : error.getMessage();
+                    log.error("WhatsApp send failed: {}", detail);
+                }
         );
     }
 
