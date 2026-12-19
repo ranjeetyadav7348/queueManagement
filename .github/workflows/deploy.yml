@@ -27,6 +27,11 @@ jobs:
   deploy:
     needs: test
     runs-on: ubuntu-latest
+    # EC2_HOST/EC2_SSH_USER/EC2_SSH_KEY live in the "queue" Environment, not as plain
+    # repository secrets - a job can only see Environment secrets if it declares that
+    # Environment here. Without this line, secrets.EC2_HOST etc. silently resolve to
+    # empty strings (not an error) - which is exactly what caused "missing server host".
+    environment: queue
     steps:
       - name: SSH into EC2 and redeploy
         uses: appleboy/ssh-action@v1.0.3
