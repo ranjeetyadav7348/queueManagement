@@ -14,4 +14,11 @@ public class WebClientConfig {
                 .defaultHeader("Content-Type", "application/json")
                 .build();
     }
+
+    @Bean
+    public WebClient twilioWebClient(QueueflowProperties properties) {
+        return WebClient.builder()
+                .baseUrl(properties.twilio().apiBaseUrl())
+                .build();
+    }
 }

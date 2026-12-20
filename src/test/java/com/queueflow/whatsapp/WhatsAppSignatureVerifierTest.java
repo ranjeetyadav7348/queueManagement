@@ -18,7 +18,7 @@ class WhatsAppSignatureVerifierTest {
     private WhatsAppSignatureVerifier verifierWithSecret(String secret) {
         QueueflowProperties.WhatsApp whatsApp =
                 new QueueflowProperties.WhatsApp("verify", "token", "phoneId", "v21.0", "https://graph.facebook.com", secret);
-        QueueflowProperties properties = new QueueflowProperties(whatsApp, null, null, null);
+        QueueflowProperties properties = new QueueflowProperties(null, whatsApp, null, null, null, null);
         return new WhatsAppSignatureVerifier(properties);
     }
 

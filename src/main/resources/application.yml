@@ -49,6 +49,12 @@ management:
       show-details: when-authorized
 
 queueflow:
+  messaging:
+    # "twilio" (default) or "meta". Twilio is the default right now because Meta's own
+    # Cloud API refuses to send anything until the business display name is approved -
+    # Twilio has no such gate, so it's the channel that actually works during that wait.
+    # Switch to "meta" once Meta approves the display name; legacy Meta code is untouched.
+    provider: ${MESSAGING_PROVIDER:twilio}
   whatsapp:
     verify-token: ${WHATSAPP_VERIFY_TOKEN:dev-verify-token}
     access-token: ${WHATSAPP_ACCESS_TOKEN:}
@@ -56,6 +62,14 @@ queueflow:
     graph-api-version: ${WHATSAPP_GRAPH_API_VERSION:v21.0}
     graph-api-base-url: https://graph.facebook.com
     app-secret: ${WHATSAPP_APP_SECRET:}
+  twilio:
+    account-sid: ${TWILIO_ACCOUNT_SID:}
+    auth-token: ${TWILIO_AUTH_TOKEN:}
+    # Platform-wide fallback sender, e.g. "whatsapp:+14155238886". A tenant's own number
+    # (set at onboarding, same whatsappPhoneNumberId field Meta mode uses) takes priority.
+    whatsapp-from: ${TWILIO_WHATSAPP_FROM:}
+    api-base-url: https://api.twilio.com
+    webhook-url: ${TWILIO_WEBHOOK_URL:}
   queue:
     default-slot-minutes: 10
     no-show-grace-minutes: 5

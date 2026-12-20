@@ -26,7 +26,7 @@ class WaitEstimateServiceTest {
     @BeforeEach
     void setUp() {
         QueueflowProperties.Queue queueProps = new QueueflowProperties.Queue(10, 5, List.of(30, 20));
-        QueueflowProperties properties = new QueueflowProperties(null, queueProps, null, null);
+        QueueflowProperties properties = new QueueflowProperties(null, null, null, queueProps, null, null);
         service = new WaitEstimateService(queueEntryRepository, availabilityRepository, properties);
     }
 

@@ -2,16 +2,15 @@ package com.queueflow.whatsapp;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.queueflow.config.QueueflowProperties;
-import com.queueflow.conversation.ConversationEngine;
-import com.queueflow.tenant.Tenant;
-import com.queueflow.tenant.TenantContext;
-import com.queueflow.tenant.TenantRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+/** Meta Cloud API webhook. Only receives traffic while queueflow.messaging.provider=meta
+ *  is the configured send path, but stays registered regardless - Meta still calls the
+ *  verification handshake at config time even if sending has switched to Twilio. */
 @RestController
 @RequestMapping("/webhook/whatsapp")
 @RequiredArgsConstructor
@@ -21,8 +20,7 @@ public class WhatsAppWebhookController {
     private final QueueflowProperties properties;
     private final WhatsAppSignatureVerifier signatureVerifier;
     private final ObjectMapper objectMapper;
-    private final ConversationEngine conversationEngine;
-    private final TenantRepository tenantRepository;
+    private final InboundMessageRouter router;
 
     /** Meta's one-time webhook URL verification handshake. */
     @GetMapping
@@ -55,7 +53,7 @@ public class WhatsAppWebhookController {
             var groups = InboundMessage.groupsFromPayload(payload);
             log.info("Webhook delivery received: {} message group(s)", groups.size());
             for (InboundMessage.ValueGroup group : groups) {
-                routeGroupToTenant(group);
+                router.route(group.phoneNumberId(), group.messages());
             }
         } catch (Exception e) {
             log.error("Failed to process inbound WhatsApp webhook payload", e);
@@ -63,25 +61,5 @@ public class WhatsAppWebhookController {
 
         // Meta requires a fast 200 regardless of downstream processing outcome, or it will retry/disable the webhook.
         return ResponseEntity.ok().build();
-    }
-
-    private void routeGroupToTenant(InboundMessage.ValueGroup group) {
-        if (group.phoneNumberId() == null) {
-            log.warn("Webhook message batch had no phone_number_id in metadata, dropping {} message(s)", group.messages().size());
-            return;
-        }
-        Tenant tenant = tenantRepository.findByWhatsappPhoneNumberId(group.phoneNumberId()).orElse(null);
-        if (tenant == null) {
-            log.warn("No tenant registered for WhatsApp phone_number_id {}, dropping {} message(s)",
-                    group.phoneNumberId(), group.messages().size());
-            return;
-        }
-        log.info("Routing {} message(s) to tenant {} ({})", group.messages().size(), tenant.getId(), tenant.getName());
-        TenantContext.setTenantId(tenant.getId());
-        try {
-            group.messages().forEach(conversationEngine::handleInbound);
-        } finally {
-            TenantContext.clear();
-        }
     }
 }
