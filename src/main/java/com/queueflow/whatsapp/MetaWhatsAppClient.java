@@ -33,7 +33,7 @@ import java.util.Map;
  * chain here anyway.
  */
 @Component
-@ConditionalOnProperty(prefix = "queueflow.messaging", name = "provider", havingValue = "meta")
+@ConditionalOnProperty(prefix = "queueflow.messaging", name = "provider", havingValue = "meta", matchIfMissing = true)
 @RequiredArgsConstructor
 @Slf4j
 public class MetaWhatsAppClient implements WhatsAppClient {

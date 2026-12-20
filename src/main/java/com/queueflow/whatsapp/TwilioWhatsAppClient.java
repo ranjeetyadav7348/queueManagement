@@ -40,7 +40,7 @@ import java.util.stream.IntStream;
  * Content Template is future work if reminders need to go out over this channel too.
  */
 @Component
-@ConditionalOnProperty(prefix = "queueflow.messaging", name = "provider", havingValue = "twilio", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "queueflow.messaging", name = "provider", havingValue = "twilio")
 @RequiredArgsConstructor
 @Slf4j
 public class TwilioWhatsAppClient implements WhatsAppClient {

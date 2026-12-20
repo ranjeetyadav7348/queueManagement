@@ -50,11 +50,9 @@ management:
 
 queueflow:
   messaging:
-    # "twilio" (default) or "meta". Twilio is the default right now because Meta's own
-    # Cloud API refuses to send anything until the business display name is approved -
-    # Twilio has no such gate, so it's the channel that actually works during that wait.
-    # Switch to "meta" once Meta approves the display name; legacy Meta code is untouched.
-    provider: ${MESSAGING_PROVIDER:twilio}
+    # "meta" (default) or "twilio". Set MESSAGING_PROVIDER=twilio to fall back to Twilio
+    # if Meta's display-name approval is blocking sends again - see TwilioWhatsAppClient.
+    provider: ${MESSAGING_PROVIDER:meta}
   whatsapp:
     verify-token: ${WHATSAPP_VERIFY_TOKEN:dev-verify-token}
     access-token: ${WHATSAPP_ACCESS_TOKEN:}
