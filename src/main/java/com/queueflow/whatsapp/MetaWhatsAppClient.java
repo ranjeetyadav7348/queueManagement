@@ -38,6 +38,8 @@ import java.util.Map;
 @Slf4j
 public class MetaWhatsAppClient implements WhatsAppClient {
 
+    private static final int MAX_LIST_ROWS = 10;
+
     private final WebClient whatsAppWebClient;
     private final QueueflowProperties properties;
     private final TenantService tenantService;
@@ -63,7 +65,12 @@ public class MetaWhatsAppClient implements WhatsAppClient {
     }
 
     @Override
-    public void sendInteractiveList(String toPhoneNumber, String bodyText, String buttonLabel, List<ListRow> rows) {
+    public void sendInteractiveList(String toPhoneNumber, String bodyText, String buttonLabel, List<ListRow> allRows) {
+        // Meta rejects interactive lists with more than 10 rows total (error 131009).
+        List<ListRow> rows = allRows.size() > MAX_LIST_ROWS ? allRows.subList(0, MAX_LIST_ROWS) : allRows;
+        if (rows.size() < allRows.size()) {
+            log.warn("Interactive list truncated from {} to {} rows (WhatsApp limit)", allRows.size(), rows.size());
+        }
         Map<String, Object> payload = baseMessage(toPhoneNumber);
         payload.put("type", "interactive");
         payload.put("interactive", Map.of(
