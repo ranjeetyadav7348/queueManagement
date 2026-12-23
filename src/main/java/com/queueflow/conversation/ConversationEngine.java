@@ -190,6 +190,16 @@ public class ConversationEngine {
     }
 
     private void handleChooseSlot(ConversationSession session, String input) {
+        if (input.startsWith("doctor:")) { // patient tapped another doctor from an earlier list
+            handleChooseDoctor(session, input);
+            return;
+        }
+        if (input.startsWith("slot:") && hasActiveBooking(session)) {
+            session.setState(ConversationState.CONFIRMED);
+            sessionStore.save(session);
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("already_booked", session.getLanguage()));
+            return;
+        }
         if (!input.startsWith("slot:")) {
             promptChooseSlot(session);
             return;
@@ -279,6 +289,12 @@ public class ConversationEngine {
     }
 
     private void promptChooseDoctor(ConversationSession session) {
+        if (hasActiveBooking(session)) {
+            // Stay reachable for "cancel"/"reschedule" via the CONFIRMED state handler.
+            session.setState(ConversationState.CONFIRMED);
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("already_booked", session.getLanguage()));
+            return;
+        }
         session.setState(ConversationState.CHOOSE_DOCTOR);
         List<Doctor> doctors = doctorService.listActiveDoctors();
         if (doctors.isEmpty()) {
@@ -292,6 +308,10 @@ public class ConversationEngine {
                 "View doctors", rows);
     }
 
+    private boolean hasActiveBooking(ConversationSession session) {
+        return session.getPatientId() != null && !queueService.findActiveForPatient(session.getPatientId()).isEmpty();
+    }
+
     private void promptChooseSlot(ConversationSession session) {
         LocalDate today = LocalDate.now();
         List<Slot> slots = slotRepository.findByDoctorIdAndSlotDateOrderByStartTimeAsc(session.getChosenDoctorId(), today)
@@ -299,6 +319,8 @@ public class ConversationEngine {
 
         if (slots.isEmpty()) {
             whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("no_slots_available", session.getLanguage()));
+            session.setChosenDoctorId(null);
+            promptChooseDoctor(session); // let the patient pick a different doctor
             return;
         }
         List<WhatsAppClient.ListRow> rows = slots.stream()

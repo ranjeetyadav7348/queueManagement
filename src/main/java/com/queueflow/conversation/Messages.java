@@ -63,9 +63,9 @@ public final class Messages {
                     "hi", "कृपया एक समय चुनें।",
                     "ta", "தயவுசெய்து ஒரு நேரத்தைத் தேர்ந்தெடுக்கவும்.")),
             Map.entry("no_slots_available", Map.of(
-                    "en", "No slots are available for this doctor today. Please try again tomorrow.",
-                    "hi", "आज इस डॉक्टर के लिए कोई समय उपलब्ध नहीं है। कृपया कल पुनः प्रयास करें।",
-                    "ta", "இன்று இந்த மருத்துவருக்கு நேரம் எதுவும் இல்லை. நாளை முயற்சிக்கவும்.")),
+                    "en", "No slots are available for this doctor today. Please choose a different doctor.",
+                    "hi", "आज इस डॉक्टर के लिए कोई समय उपलब्ध नहीं है। कृपया दूसरे डॉक्टर को चुनें।",
+                    "ta", "இன்று இந்த மருத்துவருக்கு நேரம் எதுவும் இல்லை. வேறு மருத்துவரைத் தேர்ந்தெடுக்கவும்.")),
             Map.entry("booking_confirmed", Map.of(
                     "en", "Booked! Dr. %s, %s - %s. Your queue number is #%d. We'll remind you at 30 and 20 minutes before your turn. Reply \"cancel\" or \"reschedule\" anytime before your visit.",
                     "hi", "बुक हो गया! डॉ. %s, %s - %s। आपका क्रम संख्या #%d है। हम आपको आपकी बारी से 30 और 20 मिनट पहले सूचित करेंगे। अपनी विज़िट से पहले कभी भी \"cancel\" या \"reschedule\" लिखकर भेजें।",
@@ -82,6 +82,10 @@ public final class Messages {
                     "en", "Your booking has been cancelled. Send any message to book again.",
                     "hi", "आपकी बुकिंग रद्द कर दी गई है। फिर से बुक करने के लिए कोई भी संदेश भेजें।",
                     "ta", "உங்கள் முன்பதிவு ரத்து செய்யப்பட்டது. மீண்டும் முன்பதிவு செய்ய ஏதேனும் செய்தி அனுப்பவும்.")),
+            Map.entry("already_booked", Map.of(
+                    "en", "You already have an active booking, so you can't book another slot. Reply \"cancel\" or \"reschedule\" to change it.",
+                    "hi", "आपकी एक बुकिंग पहले से सक्रिय है, इसलिए आप दूसरा स्लॉट बुक नहीं कर सकते। बदलने के लिए \"cancel\" या \"reschedule\" लिखें।",
+                    "ta", "உங்களிடம் ஏற்கனவே செயலில் உள்ள முன்பதிவு உள்ளது, எனவே மற்றொரு நேரத்தை பதிவு செய்ய முடியாது. மாற்ற \"cancel\" அல்லது \"reschedule\" என அனுப்புங்கள்.")),
             Map.entry("nothing_to_cancel", Map.of(
                     "en", "You don't have an active booking to cancel or reschedule right now.",
                     "hi", "फिलहाल आपकी कोई सक्रिय बुकिंग नहीं है जिसे रद्द या पुनर्निर्धारित किया जा सके।",
