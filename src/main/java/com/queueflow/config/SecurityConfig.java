@@ -33,7 +33,7 @@ public class SecurityConfig {
                         // /api/platform/** has no JWT (no platform-admin login exists yet) - it checks
                         // its own X-Platform-Admin-Secret header internally, see PlatformAdminController.
                         .requestMatchers("/webhook/**", "/api/auth/**", "/api/platform/**",
-                                "/actuator/health", "/actuator/health/**").permitAll()
+                                "/actuator/health", "/actuator/health/**", "/dashboard.html").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

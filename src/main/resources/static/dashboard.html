@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QueueFlow – Doctor Dashboard</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#f4f6f8;color:#1c2733}
+  header{background:#0b5cad;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
+  main{max-width:960px;margin:20px auto;padding:0 16px}
+  .card{background:#fff;border-radius:10px;padding:16px;box-shadow:0 1px 3px #0002;margin-bottom:16px}
+  input,button{font:inherit;padding:9px 12px;border-radius:6px;border:1px solid #bbb}
+  button{background:#0b5cad;color:#fff;border:0;cursor:pointer}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+  .tile{background:#fff;border-radius:10px;padding:14px;text-align:center;box-shadow:0 1px 3px #0002}
+  .tile b{display:block;font-size:28px}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid #e5e8eb;font-size:14px}
+  .tag{padding:2px 8px;border-radius:10px;font-size:12px;color:#fff}
+  .ATTENDED{background:#2e9d5b}.WAITING{background:#d99a00}.MISSED{background:#d64545}.CANCELLED{background:#777}
+  .row-action a{margin-right:8px;color:#0b5cad;text-decoration:none;font-weight:600}
+  .hidden{display:none}.err{color:#c00}
+</style>
+</head>
+<body>
+<header><strong id="title">QueueFlow Dashboard</strong><span><button id="logout" class="hidden">Log out</button></span></header>
+<main>
+  <div id="login" class="card">
+    <h3>Doctor login</h3>
+    <p><input id="phone" placeholder="Phone number" autocomplete="username"></p>
+    <p><input id="pass" type="password" placeholder="Password" autocomplete="current-password"></p>
+    <button id="go">Log in</button> <span id="err" class="err"></span>
+  </div>
+  <div id="dash" class="hidden">
+    <div class="card">Date: <input id="date" type="date"> <button id="refresh">Refresh</button>
+      <span id="stamp" style="color:#777;margin-left:8px"></span></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="card" style="margin-top:16px"><table>
+      <thead><tr><th>#</th><th>Patient</th><th>Phone</th><th>Slot</th><th>Status</th><th>Call back</th></tr></thead>
+      <tbody id="rows"></tbody></table></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let token = sessionStorage.getItem('qf_token');
+const fmt = t => { if(!t) return '—'; const [h,m]=t.split(':'); const hh=((+h+11)%12)+1; return hh+':'+m+' '+(+h<12?'AM':'PM'); };
+async function login(){
+  $('err').textContent='';
+  const r = await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({phoneNumber:$('phone').value.trim(),password:$('pass').value})});
+  if(!r.ok){ $('err').textContent='Wrong phone number or password'; return; }
+  const d = await r.json(); token = d.token; sessionStorage.setItem('qf_token',token);
+  sessionStorage.setItem('qf_name',d.name); show();
+}
+async function load(){
+  const q = $('date').value ? '?date='+$('date').value : '';
+  const r = await fetch('/api/dashboard'+q,{headers:{Authorization:'Bearer '+token}});
+  if(r.status===401||r.status===403){ logout(); return; }
+  const d = await r.json();
+  $('date').value = d.date; $('title').textContent = 'Dr. '+d.doctorName+' – Dashboard';
+  const s = d.summary;
+  $('tiles').innerHTML = [['Total booked',s.total],['Attended',s.attended],['Waiting',s.waiting],['Missed',s.missed],['Cancelled',s.cancelled]]
+    .map(([k,v])=>`<div class="tile"><b>${v}</b>${k}</div>`).join('');
+  $('rows').innerHTML = d.patients.map(p=>{
+    const ph=(p.phoneNumber||'').replace(/[^0-9]/g,'');
+    const call = (p.category==='MISSED'||p.category==='CANCELLED') && ph
+      ? `<span class="row-action"><a href="tel:+${ph}">Call</a><a target="_blank" href="https://wa.me/${ph}">WhatsApp</a></span>` : '';
+    return `<tr><td>${p.queueNumber}</td><td>${esc(p.patientName)}</td><td>${esc(p.phoneNumber||'')}</td>
+      <td>${fmt(p.slotStart)}–${fmt(p.slotEnd)}</td><td><span class="tag ${p.category}">${p.status.replace('_',' ')}</span></td><td>${call}</td></tr>`;
+  }).join('') || '<tr><td colspan="6">No bookings for this date.</td></tr>';
+  $('stamp').textContent='Updated '+new Date().toLocaleTimeString();
+}
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function show(){ $('login').classList.add('hidden'); $('dash').classList.remove('hidden'); $('logout').classList.remove('hidden'); load(); }
+function logout(){ sessionStorage.clear(); token=null; location.reload(); }
+$('go').onclick=login; $('pass').onkeydown=e=>{if(e.key==='Enter')login()};
+$('refresh').onclick=load; $('date').onchange=load; $('logout').onclick=logout;
+if(token) show();
+setInterval(()=>{ if(token) load(); },30000);
+</script>
+</body>
+</html>
