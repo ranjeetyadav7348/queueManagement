@@ -39,10 +39,14 @@ public class ConversationEngine {
     private final QueueService queueService;
     private final com.queueflow.tenant.TenantService tenantService;
     private final com.queueflow.config.ClinicClock clock;
+    private final DoctorWhatsAppMenu doctorMenu;
     private final com.queueflow.notification.SlotReminderService slotReminderService;
 
     public void handleInbound(InboundMessage message) {
         String phone = message.fromPhoneNumber();
+        if (doctorMenu.handle(message)) {
+            return; // sender is a doctor: report menu, not the patient booking flow
+        }
         ConversationSession session = sessionStore.find(phone).orElse(null);
 
         if (session == null) {
