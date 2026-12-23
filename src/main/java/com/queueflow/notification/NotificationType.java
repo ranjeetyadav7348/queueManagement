@@ -5,5 +5,7 @@ public enum NotificationType {
     T20,
     CALLED,
     NO_SHOW_WARNING,
-    CONFIRMATION_NUDGE
+    CONFIRMATION_NUDGE,
+    SLOT_T30,
+    SLOT_T20
 }

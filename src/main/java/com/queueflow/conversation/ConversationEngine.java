@@ -38,6 +38,8 @@ public class ConversationEngine {
     private final SlotRepository slotRepository;
     private final QueueService queueService;
     private final com.queueflow.tenant.TenantService tenantService;
+    private final com.queueflow.config.ClinicClock clock;
+    private final com.queueflow.notification.SlotReminderService slotReminderService;
 
     public void handleInbound(InboundMessage message) {
         String phone = message.fromPhoneNumber();
@@ -205,6 +207,15 @@ public class ConversationEngine {
             return;
         }
         Long slotId = Long.parseLong(input.substring("slot:".length()));
+
+        // A list sent earlier may still be on screen after its slot's start time has passed.
+        Slot requested = slotRepository.findById(slotId).orElse(null);
+        if (requested == null || !startsInFuture(requested)) {
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("slot_time_passed", session.getLanguage()));
+            promptChooseSlot(session);
+            sessionStore.save(session);
+            return;
+        }
         session.setChosenSlotId(slotId);
 
         QueueEntry entry = queueService.bookSlot(session.getChosenDoctorId(), session.getPatientId(), slotId);
@@ -220,6 +231,8 @@ public class ConversationEngine {
         if (entry.getPaymentStatus() == com.queueflow.queueengine.PaymentStatus.PENDING) {
             sendPaymentLink(session, entry);
         }
+        // Booked with <= 30 min to go: tell them straight away rather than at the next scheduler tick.
+        slotReminderService.sendIfDue(entry);
     }
 
     private void sendPaymentLink(ConversationSession session, QueueEntry entry) {
@@ -308,17 +321,24 @@ public class ConversationEngine {
                 "View doctors", rows);
     }
 
+    private boolean startsInFuture(Slot slot) {
+        return java.time.LocalDateTime.of(slot.getSlotDate(), slot.getStartTime()).isAfter(clock.now());
+    }
+
     private boolean hasActiveBooking(ConversationSession session) {
         return session.getPatientId() != null && !queueService.findActiveForPatient(session.getPatientId()).isEmpty();
     }
 
     private void promptChooseSlot(ConversationSession session) {
-        LocalDate today = LocalDate.now();
-        List<Slot> slots = slotRepository.findByDoctorIdAndSlotDateOrderByStartTimeAsc(session.getChosenDoctorId(), today)
+        LocalDate today = clock.today();
+        List<Slot> open = slotRepository.findByDoctorIdAndSlotDateOrderByStartTimeAsc(session.getChosenDoctorId(), today)
                 .stream().filter(Slot::hasCapacity).toList();
+        // Only slots that haven't started yet can be booked.
+        List<Slot> slots = open.stream().filter(this::startsInFuture).toList();
 
         if (slots.isEmpty()) {
-            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("no_slots_available", session.getLanguage()));
+            String key = open.isEmpty() ? "no_slots_available" : "slot_time_passed";
+            whatsAppClient.sendText(session.getPhoneNumber(), Messages.get(key, session.getLanguage()));
             session.setChosenDoctorId(null);
             promptChooseDoctor(session); // let the patient pick a different doctor
             return;

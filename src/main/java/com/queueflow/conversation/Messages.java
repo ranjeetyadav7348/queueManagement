@@ -86,6 +86,18 @@ public final class Messages {
                     "en", "You already have an active booking, so you can't book another slot. Reply \"cancel\" or \"reschedule\" to change it.",
                     "hi", "आपकी एक बुकिंग पहले से सक्रिय है, इसलिए आप दूसरा स्लॉट बुक नहीं कर सकते। बदलने के लिए \"cancel\" या \"reschedule\" लिखें।",
                     "ta", "உங்களிடம் ஏற்கனவே செயலில் உள்ள முன்பதிவு உள்ளது, எனவே மற்றொரு நேரத்தை பதிவு செய்ய முடியாது. மாற்ற \"cancel\" அல்லது \"reschedule\" என அனுப்புங்கள்.")),
+            Map.entry("slot_time_passed", Map.of(
+                    "en", "That time has already passed. Please book a slot in a future time or on a future date.",
+                    "hi", "वह समय बीत चुका है। कृपया आने वाले समय या भविष्य की तारीख का स्लॉट बुक करें।",
+                    "ta", "அந்த நேரம் முடிந்துவிட்டது. எதிர்கால நேரம் அல்லது தேதியில் பதிவு செய்யுங்கள்.")),
+            Map.entry("slot_reminder_30", Map.of(
+                    "en", "Reminder: your appointment with Dr. %s is at %s (queue #%d) - about %d minutes from now.",
+                    "hi", "अनुस्मारक: डॉ. %s के साथ आपकी अपॉइंटमेंट %s पर है (क्रम #%d) - लगभग %d मिनट में।",
+                    "ta", "நினைவூட்டல்: டாக்டர். %s உடன் உங்கள் நேரம் %s (வரிசை #%d) - சுமார் %d நிமிடங்களில்.")),
+            Map.entry("slot_token_soon", Map.of(
+                    "en", "Your token is coming very soon! Dr. %s, %s (queue #%d) - about %d minutes left. Please reach the clinic now.",
+                    "hi", "आपकी बारी बहुत जल्द आने वाली है! डॉ. %s, %s (क्रम #%d) - लगभग %d मिनट बाकी। कृपया अभी क्लिनिक पहुँचें।",
+                    "ta", "உங்கள் முறை மிக விரைவில் வருகிறது! டாக்டர். %s, %s (வரிசை #%d) - சுமார் %d நிமிடங்கள். இப்போதே கிளினிக்கிற்கு வாருங்கள்.")),
             Map.entry("nothing_to_cancel", Map.of(
                     "en", "You don't have an active booking to cancel or reschedule right now.",
                     "hi", "फिलहाल आपकी कोई सक्रिय बुकिंग नहीं है जिसे रद्द या पुनर्निर्धारित किया जा सके।",
