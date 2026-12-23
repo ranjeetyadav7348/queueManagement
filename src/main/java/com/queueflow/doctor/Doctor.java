@@ -42,6 +42,10 @@ public class Doctor {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** Admins get the all-doctors report menu on WhatsApp instead of just their own. */
+    @Column(nullable = false)
+    private boolean admin = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 

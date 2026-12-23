@@ -30,6 +30,7 @@ public class DoctorWhatsAppMenu {
     private final DoctorDashboardService dashboardService;
     private final WhatsAppClient whatsAppClient;
     private final ClinicClock clock;
+    private final AdminWhatsAppMenu adminMenu;
 
     /** @return true if the message came from a doctor and was handled here. */
     public boolean handle(InboundMessage message) {
@@ -39,6 +40,10 @@ public class DoctorWhatsAppMenu {
         }
         String phone = message.fromPhoneNumber();
         String input = message.effectiveInput();
+        if (doctor.get().isAdmin()) {
+            adminMenu.handle(phone, input, doctor.get());
+            return true;
+        }
         var dashboard = dashboardService.build(doctor.get(), clock.today());
 
         switch (input) {
