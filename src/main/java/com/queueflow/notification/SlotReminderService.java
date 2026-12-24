@@ -19,6 +19,9 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Clock-based reminders for booked slots: ~30 minutes and ~15 minutes before the slot
@@ -42,35 +45,45 @@ public class SlotReminderService {
     private final WhatsAppClient whatsAppClient;
     private final ClinicClock clock;
 
+    /** What happened when an entry was checked - used for the per-run summary log. */
+    public enum Outcome { SENT, NOT_DUE, ALREADY_SENT, SKIPPED, FAILED }
+
     /** Tenant context must already be set. */
     public void sendDueRemindersForToday() {
-        queueEntryRepository.findByVisitDateAndStatus(clock.today(), QueueStatus.BOOKED)
-                .forEach(this::sendIfDue);
+        List<QueueEntry> entries = queueEntryRepository.findByVisitDateAndStatus(clock.today(), QueueStatus.BOOKED);
+        Map<Outcome, Integer> counts = new EnumMap<>(Outcome.class);
+        for (QueueEntry entry : entries) {
+            counts.merge(sendIfDue(entry), 1, Integer::sum);
+        }
+        log.info("Slot reminders: now={} booked entries today={} results={}", clock.now(), entries.size(), counts);
     }
 
     /** Sends whichever reminder is due for this entry right now, at most once per type. */
-    public void sendIfDue(QueueEntry entry) {
+    public Outcome sendIfDue(QueueEntry entry) {
         try {
             if (entry.getSlotId() == null || entry.getStatus() != QueueStatus.BOOKED) {
-                return;
+                return Outcome.SKIPPED;
             }
             Slot slot = slotRepository.findById(entry.getSlotId()).orElse(null);
             if (slot == null) {
-                return;
+                log.warn("Slot reminder skipped: queue entry {} points at missing slot {}", entry.getId(), entry.getSlotId());
+                return Outcome.SKIPPED;
             }
             LocalDateTime start = LocalDateTime.of(slot.getSlotDate(), slot.getStartTime());
             long minutesLeft = Duration.between(clock.now(), start).toMinutes();
             if (minutesLeft < 0 || minutesLeft > 30) {
-                return;
+                log.debug("Slot reminder not due: queue entry {} starts in {} min", entry.getId(), minutesLeft);
+                return Outcome.NOT_DUE;
             }
             boolean soon = minutesLeft <= 15; // logged as SLOT_T20 (the 'token coming very soon' stage)
             NotificationType type = soon ? NotificationType.SLOT_T20 : NotificationType.SLOT_T30;
             if (notificationLogRepository.existsByQueueEntryIdAndType(entry.getId(), type)) {
-                return;
+                return Outcome.ALREADY_SENT;
             }
             Patient patient = patientRepository.findById(entry.getPatientId()).orElse(null);
             if (patient == null) {
-                return;
+                log.warn("Slot reminder skipped: queue entry {} has no patient {}", entry.getId(), entry.getPatientId());
+                return Outcome.SKIPPED;
             }
             String doctorName = doctorRepository.findById(entry.getDoctorId()).map(Doctor::getName).orElse("");
             String lang = patient.getPreferredLanguage() == null ? "en" : patient.getPreferredLanguage();
@@ -78,6 +91,7 @@ public class SlotReminderService {
                     doctorName, slot.getStartTime().format(TIME_FMT), entry.getQueueNumber(), Math.max(minutesLeft, 1));
 
             whatsAppClient.sendText(patient.getPhoneNumber(), text);
+            log.info("Slot reminder sent: queue entry {} type {} ({} min to go)", entry.getId(), type, minutesLeft);
 
             record(entry, type);
             if (soon) {
@@ -86,8 +100,10 @@ public class SlotReminderService {
                     record(entry, NotificationType.SLOT_T30);
                 }
             }
+            return Outcome.SENT;
         } catch (RuntimeException e) {
             log.error("Slot reminder failed for queue entry {}", entry.getId(), e);
+            return Outcome.FAILED;
         }
     }
 

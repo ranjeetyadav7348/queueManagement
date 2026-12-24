@@ -105,9 +105,14 @@ public class AttendanceService {
     /** Scheduler entry point (tenant context set): asks once per entry after its slot ends. */
     public void sendPatientPrompts() {
         List<Long> doctorIds = doctorRepository.findByActiveTrue().stream().map(Doctor::getId).toList();
-        for (Pending p : pendingPastSlots(doctorIds)) {
+        List<Pending> pending = pendingPastSlots(doctorIds);
+        int sent = 0, alreadyAsked = 0, failed = 0;
+        for (Pending p : pending) {
             try {
-                if (notificationLogRepository.existsByQueueEntryIdAndType(p.entryId(), NotificationType.ATTEND_ASK)) continue;
+                if (notificationLogRepository.existsByQueueEntryIdAndType(p.entryId(), NotificationType.ATTEND_ASK)) {
+                    alreadyAsked++;
+                    continue;
+                }
                 QueueEntry entry = queueEntryRepository.findById(p.entryId()).orElse(null);
                 Patient patient = entry == null ? null : patientRepository.findById(entry.getPatientId()).orElse(null);
                 if (patient == null) continue;
@@ -119,10 +124,15 @@ public class AttendanceService {
                 NotificationLog logEntry = new NotificationLog(p.entryId(), NotificationType.ATTEND_ASK, "SENT");
                 logEntry.setTenantId(entry.getTenantId());
                 notificationLogRepository.save(logEntry);
+                sent++;
+                log.info("Attendance prompt sent: queue entry {}", p.entryId());
             } catch (RuntimeException e) {
+                failed++;
                 log.error("Attendance prompt failed for queue entry {}", p.entryId(), e);
             }
         }
+        log.info("Attendance prompts: now={} past-slot entries awaiting attendance={} sent={} alreadyAsked={} failed={}",
+                clock.now(), pending.size(), sent, alreadyAsked, failed);
     }
 
     private boolean slotEnded(Slot slot) {

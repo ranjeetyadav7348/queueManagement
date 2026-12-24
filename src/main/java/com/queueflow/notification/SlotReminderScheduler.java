@@ -20,6 +20,7 @@ public class SlotReminderScheduler {
     @Scheduled(cron = "0 */5 * * * *")
     @SchedulerLock(name = "slot-reminders", lockAtMostFor = "4m", lockAtLeastFor = "30s")
     public void run() {
+        log.info("Slot reminder run started");
         for (Long tenantId : tenantService.listActiveTenantIds()) {
             TenantContext.setTenantId(tenantId);
             try {
@@ -30,5 +31,6 @@ public class SlotReminderScheduler {
                 TenantContext.clear();
             }
         }
+        log.info("Slot reminder run finished");
     }
 }

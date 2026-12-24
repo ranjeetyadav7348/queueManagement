@@ -20,6 +20,7 @@ public class AttendancePromptScheduler {
     @Scheduled(cron = "0 5/10 * * * *") // :05, :15, :25 ... offset from the slot-reminder run
     @SchedulerLock(name = "attendance-prompts", lockAtMostFor = "9m", lockAtLeastFor = "30s")
     public void run() {
+        log.info("Attendance prompt run started");
         for (Long tenantId : tenantService.listActiveTenantIds()) {
             TenantContext.setTenantId(tenantId);
             try {
@@ -30,5 +31,6 @@ public class AttendancePromptScheduler {
                 TenantContext.clear();
             }
         }
+        log.info("Attendance prompt run finished");
     }
 }
