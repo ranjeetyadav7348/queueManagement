@@ -32,6 +32,7 @@ public class DoctorWhatsAppMenu {
     private final ClinicClock clock;
     private final AdminWhatsAppMenu adminMenu;
     private final StaffAttendanceMenu attendanceMenu;
+    private final DoctorSlotMenu slotMenu;
 
     /** @return true if the message came from a doctor and was handled here. */
     public boolean handle(InboundMessage message) {
@@ -46,6 +47,10 @@ public class DoctorWhatsAppMenu {
                     ? doctorRepository.findByActiveTrue().stream().map(Doctor::getId).collect(java.util.stream.Collectors.toSet())
                     : java.util.Set.of(doctor.get().getId());
             attendanceMenu.handle(phone, input, allowed);
+            return true;
+        }
+        if (DoctorSlotMenu.isSlotInput(input) || input.equalsIgnoreCase("slots")) {
+            slotMenu.handle(phone, input, doctor.get()); // available to admins too - it manages the sender's own schedule
             return true;
         }
         if (doctor.get().isAdmin()) {
@@ -63,8 +68,9 @@ public class DoctorWhatsAppMenu {
             default -> {
                 // Anything else (including "hi" / "menu") shows the menu.
                 whatsAppClient.sendInteractiveList(phone,
-                        "Hello Dr. " + doctor.get().getName() + " - choose a report for today:", "Reports",
-                        List.of(new WhatsAppClient.ListRow("dr:report", "Today's report", "Totals at a glance"),
+                        "👋 Hello " + doctor.get().getName() + " - what would you like to do?", "Choose",
+                        List.of(new WhatsAppClient.ListRow(DoctorSlotMenu.MENU_ID, "🗓️ My slots", "Extend, close tomorrow, take a day off"),
+                                new WhatsAppClient.ListRow("dr:report", "Today's report", "Totals at a glance"),
                                 new WhatsAppClient.ListRow("dr:missed", "Missed patients", "No-shows - call back"),
                                 new WhatsAppClient.ListRow("dr:cancelled", "Cancelled patients", "Cancelled - call back"),
                                 new WhatsAppClient.ListRow("dr:attended", "Attended patients", "Seen / in consult"),
@@ -97,7 +103,7 @@ public class DoctorWhatsAppMenu {
 
     private String summaryText(DoctorDashboardService.Dashboard d) {
         var s = d.summary();
-        return "Report for " + d.date() + " - Dr. " + d.doctorName() + "\n"
+        return "Report for " + d.date() + " - " + d.doctorName() + "\n"
                 + "Total booked: " + s.total() + "\n"
                 + "Attended: " + s.attended() + "\n"
                 + "Waiting: " + s.waiting() + "\n"

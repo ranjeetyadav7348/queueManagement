@@ -58,7 +58,8 @@ public class AdminWhatsAppMenu {
                         new WhatsAppClient.ListRow("adm:missed", "Missed - all doctors", "No-shows to call back"),
                         new WhatsAppClient.ListRow("adm:cancelled", "Cancelled - all doctors", "Cancelled to call back"),
                         new WhatsAppClient.ListRow("adm:doctors", "A single doctor", "Pick a doctor"),
-                        new WhatsAppClient.ListRow("st:list", "Mark attendance", "Past slots - attended / missed")));
+                        new WhatsAppClient.ListRow("st:list", "Mark attendance", "Past slots - attended / missed"),
+                        new WhatsAppClient.ListRow(DoctorSlotMenu.MENU_ID, "🗓️ My slots", "Extend, close tomorrow, take a day off")));
     }
 
     private void sendDoctorPicker(String phone, List<Doctor> doctors) {
@@ -82,7 +83,7 @@ public class AdminWhatsAppMenu {
             var s = d.summary();
             total += s.total(); attended += s.attended(); waiting += s.waiting();
             missed += s.missed(); cancelled += s.cancelled();
-            sb.append("Dr. ").append(d.doctorName()).append(": ").append(s.total()).append(" booked, ")
+            sb.append(d.doctorName()).append(": ").append(s.total()).append(" booked, ")
                     .append(s.attended()).append(" attended, ").append(s.missed()).append(" missed, ")
                     .append(s.cancelled()).append(" cancelled\n");
         }
@@ -93,7 +94,7 @@ public class AdminWhatsAppMenu {
 
     private String doctorText(Dashboard d) {
         var s = d.summary();
-        StringBuilder sb = new StringBuilder("Dr. " + d.doctorName() + " - " + d.date() + "\n"
+        StringBuilder sb = new StringBuilder(d.doctorName() + " - " + d.date() + "\n"
                 + s.total() + " booked | " + s.attended() + " attended | " + s.waiting() + " waiting | "
                 + s.missed() + " missed | " + s.cancelled() + " cancelled\n");
         appendRows(sb, "Missed", d.patients(), "MISSED", null);
@@ -107,7 +108,7 @@ public class AdminWhatsAppMenu {
         for (Dashboard d : all) {
             if (d.patients().stream().anyMatch(r -> r.category().equals(category))) {
                 any = true;
-                appendRows(sb, "Dr. " + d.doctorName(), d.patients(), category, null);
+                appendRows(sb, d.doctorName(), d.patients(), category, null);
             }
         }
         if (!any) {

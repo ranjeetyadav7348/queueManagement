@@ -114,6 +114,10 @@ public final class Messages {
                     "en", "🤔 You don't have an active booking right now.\n\n😊 Send *hi* to book a new appointment.",
                     "hi", "🤔 अभी आपकी कोई सक्रिय बुकिंग नहीं है।\n\n😊 नई अपॉइंटमेंट बुक करने के लिए *hi* भेजें।",
                     "ta", "🤔 தற்போது உங்களிடம் செயலில் உள்ள முன்பதிவு எதுவும் இல்லை.\n\n😊 புதிய முன்பதிவுக்கு *hi* அனுப்பவும்.")),
+            Map.entry("slot_closed_by_doctor", Map.of(
+                    "en", "😔 *Sorry, we had to cancel your appointment.*\n\n🩺 %1$s has closed the schedule for %3$s, so your 🕒 %2$s slot is no longer available.\n\n🙏 We're really sorry for the inconvenience. Send *hi* to book another time or doctor.",
+                    "hi", "😔 *माफ़ कीजिए, आपकी अपॉइंटमेंट रद्द करनी पड़ी।*\n\n🩺 %1$s ने %3$s के लिए अपना शेड्यूल बंद कर दिया है, इसलिए आपका 🕒 %2$s का समय उपलब्ध नहीं है।\n\n🙏 असुविधा के लिए हमें खेद है। दूसरा समय या डॉक्टर चुनने के लिए *hi* भेजें।",
+                    "ta", "😔 *மன்னிக்கவும், உங்கள் முன்பதிவை ரத்து செய்ய வேண்டியதாயிற்று.*\n\n🩺 %1$s %3$s அன்று தங்கள் அட்டவணையை மூடிவிட்டார், எனவே உங்கள் 🕒 %2$s நேரம் கிடைக்கவில்லை.\n\n🙏 சிரமத்திற்கு வருந்துகிறோம். வேறு நேரம் அல்லது மருத்துவரைத் தேர்ந்தெடுக்க *hi* அனுப்பவும்.")),
             Map.entry("reminder", Map.of(
                     "en", "⏳ *Queue update!*\n\n🎟️ Your token number: *#%1$s*\n🩺 %2$s\n👥 Patients ahead: %3$s · ⏱️ About %4$s minutes\n\n🔔 We'll ping you again closer to your turn.",
                     "hi", "⏳ *कतार की ताज़ा जानकारी!*\n\n🎟️ आपका टोकन नंबर: *#%1$s*\n🩺 %2$s\n👥 आपसे आगे: %3$s मरीज़ · ⏱️ लगभग %4$s मिनट\n\n🔔 आपकी बारी नज़दीक आने पर हम फिर बताएँगे।",

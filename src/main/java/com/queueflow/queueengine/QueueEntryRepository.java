@@ -21,6 +21,8 @@ public interface QueueEntryRepository extends JpaRepository<QueueEntry, Long> {
 
     List<QueueEntry> findByVisitDateAndStatus(LocalDate visitDate, QueueStatus status);
 
+    List<QueueEntry> findBySlotIdAndStatus(Long slotId, QueueStatus status);
+
     List<QueueEntry> findByVisitDateBetween(LocalDate from, LocalDate to);
 
     /** Priority patients are called first without renumbering anyone - see QueueEntry.priority. */
