@@ -67,9 +67,9 @@ public final class Messages {
                     "hi", "आज इस डॉक्टर के लिए कोई समय उपलब्ध नहीं है। कृपया दूसरे डॉक्टर को चुनें।",
                     "ta", "இன்று இந்த மருத்துவருக்கு நேரம் எதுவும் இல்லை. வேறு மருத்துவரைத் தேர்ந்தெடுக்கவும்.")),
             Map.entry("booking_confirmed", Map.of(
-                    "en", "Booked! Dr. %s, %s - %s. Your queue number is #%d. We'll remind you at 30 and 15 minutes before your turn. Reply \"cancel\" or \"reschedule\" anytime before your visit.",
-                    "hi", "बुक हो गया! डॉ. %s, %s - %s। आपका क्रम संख्या #%d है। हम आपको आपकी बारी से 30 और 15 मिनट पहले सूचित करेंगे। अपनी विज़िट से पहले कभी भी \"cancel\" या \"reschedule\" लिखकर भेजें।",
-                    "ta", "முன்பதிவு செய்யப்பட்டது! டாக்டர். %s, %s - %s. உங்கள் வரிசை எண் #%d. உங்கள் முறைக்கு 30 மற்றும் 15 நிமிடங்களுக்கு முன் நினைவூட்டுவோம். ரத்து செய்ய அல்லது மாற்ற \"cancel\" அல்லது \"reschedule\" என அனுப்பவும்.")),
+                    "en", "✅ Booked! 🩺 Dr. %1$s, 📅 %2$s - 🕒 %3$s\n\n🎟️ Your token number is: *#%4$d* 🎉\n\n🔔 We'll remind you at 30 and 15 minutes before your turn. Reply \"cancel\" or \"reschedule\" anytime before your visit.",
+                    "hi", "✅ बुक हो गया! 🩺 डॉ. %1$s, 📅 %2$s - 🕒 %3$s\n\n🎟️ आपका टोकन नंबर है: *#%4$d* 🎉\n\n🔔 हम आपको आपकी बारी से 30 और 15 मिनट पहले सूचित करेंगे। अपनी विज़िट से पहले कभी भी \"cancel\" या \"reschedule\" लिखकर भेजें।",
+                    "ta", "✅ முன்பதிவு செய்யப்பட்டது! 🩺 டாக்டர். %1$s, 📅 %2$s - 🕒 %3$s\n\n🎟️ உங்கள் டோக்கன் எண்: *#%4$d* 🎉\n\n🔔 உங்கள் முறைக்கு 30 மற்றும் 15 நிமிடங்களுக்கு முன் நினைவூட்டுவோம். ரத்து செய்ய அல்லது மாற்ற \"cancel\" அல்லது \"reschedule\" என அனுப்பவும்.")),
             Map.entry("fallback_restart", Map.of(
                     "en", "Sorry, I didn't understand that. Let's start again - send any message to begin booking.",
                     "hi", "माफ़ कीजिए, मैं समझ नहीं पाया। फिर से शुरू करते हैं - बुकिंग शुरू करने के लिए कोई भी संदेश भेजें।",
