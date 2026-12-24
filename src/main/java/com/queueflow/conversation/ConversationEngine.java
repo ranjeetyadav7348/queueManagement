@@ -241,7 +241,16 @@ public class ConversationEngine {
             sendPaymentLink(session, entry);
         }
         // Booked with <= 30 min to go: tell them straight away rather than at the next scheduler tick.
-        slotReminderService.sendIfDue(entry);
+        // Delayed a couple of seconds so it arrives after the booking confirmation, not before it.
+        Long tenantId = com.queueflow.tenant.TenantContext.getTenantId();
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            com.queueflow.tenant.TenantContext.setTenantId(tenantId);
+            try {
+                slotReminderService.sendIfDue(entry);
+            } finally {
+                com.queueflow.tenant.TenantContext.clear();
+            }
+        }, java.util.concurrent.CompletableFuture.delayedExecutor(2, java.util.concurrent.TimeUnit.SECONDS));
     }
 
     private void sendPaymentLink(ConversationSession session, QueueEntry entry) {

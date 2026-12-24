@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Clock-based reminders for booked slots: ~30 minutes and ~20 minutes before the slot
+ * Clock-based reminders for booked slots: ~30 minutes and ~15 minutes before the slot
  * starts. Runs from the 10-minute scheduler, and immediately after booking so a patient who
  * books with less than 30 minutes to go gets a "your token is coming very soon" message
  * right away instead of waiting for the next scheduler tick. Plain text (not a template) so it
@@ -63,7 +63,7 @@ public class SlotReminderService {
             if (minutesLeft < 0 || minutesLeft > 30) {
                 return;
             }
-            boolean soon = minutesLeft <= 20;
+            boolean soon = minutesLeft <= 15; // logged as SLOT_T20 (the 'token coming very soon' stage)
             NotificationType type = soon ? NotificationType.SLOT_T20 : NotificationType.SLOT_T30;
             if (notificationLogRepository.existsByQueueEntryIdAndType(entry.getId(), type)) {
                 return;

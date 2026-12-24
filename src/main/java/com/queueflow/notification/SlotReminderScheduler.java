@@ -8,7 +8,7 @@ import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Every 10 minutes, sends the ~30 / ~20 minute "your slot is coming up" reminders. */
+/** Every 5 minutes (so the 15-minute mark is never missed), sends the ~30 / ~15 minute "your slot is coming up" reminders. */
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -17,8 +17,8 @@ public class SlotReminderScheduler {
     private final SlotReminderService reminderService;
     private final TenantService tenantService;
 
-    @Scheduled(cron = "0 */10 * * * *")
-    @SchedulerLock(name = "slot-reminders", lockAtMostFor = "9m", lockAtLeastFor = "30s")
+    @Scheduled(cron = "0 */5 * * * *")
+    @SchedulerLock(name = "slot-reminders", lockAtMostFor = "4m", lockAtLeastFor = "30s")
     public void run() {
         for (Long tenantId : tenantService.listActiveTenantIds()) {
             TenantContext.setTenantId(tenantId);
