@@ -91,13 +91,13 @@ public final class Messages {
                     "hi", "⏰ वह समय बीत चुका है। कृपया आने वाले समय या भविष्य की तारीख का स्लॉट बुक करें।",
                     "ta", "⏰ அந்த நேரம் முடிந்துவிட்டது. எதிர்கால நேரம் அல்லது தேதியில் பதிவு செய்யுங்கள்.")),
             Map.entry("slot_reminder_30", Map.of(
-                    "en", "🔔 Reminder: your appointment with Dr. %s is at %s (queue #%d) - about %d minutes from now.",
-                    "hi", "🔔 अनुस्मारक: डॉ. %s के साथ आपकी अपॉइंटमेंट %s पर है (क्रम #%d) - लगभग %d मिनट में।",
-                    "ta", "🔔 நினைவூட்டல்: டாக்டர். %s உடன் உங்கள் நேரம் %s (வரிசை #%d) - சுமார் %d நிமிடங்களில்.")),
+                    "en", "🔔 Reminder: your appointment with 🩺 Dr. %1$s is at 🕒 %2$s - about ⏳ %4$d minutes from now.\n\n🎟️ Your token number is: *#%3$d*",
+                    "hi", "🔔 अनुस्मारक: 🩺 डॉ. %1$s के साथ आपकी अपॉइंटमेंट 🕒 %2$s पर है - लगभग ⏳ %4$d मिनट में।\n\n🎟️ आपका टोकन नंबर है: *#%3$d*",
+                    "ta", "🔔 நினைவூட்டல்: 🩺 டாக்டர். %1$s உடன் உங்கள் நேரம் 🕒 %2$s - சுமார் ⏳ %4$d நிமிடங்களில்.\n\n🎟️ உங்கள் டோக்கன் எண்: *#%3$d*")),
             Map.entry("slot_token_soon", Map.of(
-                    "en", "🚨 Your token is coming very soon! Dr. %s, %s (queue #%d) - about %d minutes left. Please reach the clinic now.",
-                    "hi", "🚨 आपकी बारी बहुत जल्द आने वाली है! डॉ. %s, %s (क्रम #%d) - लगभग %d मिनट बाकी। कृपया अभी क्लिनिक पहुँचें।",
-                    "ta", "🚨 உங்கள் முறை மிக விரைவில் வருகிறது! டாக்டர். %s, %s (வரிசை #%d) - சுமார் %d நிமிடங்கள். இப்போதே கிளினிக்கிற்கு வாருங்கள்.")),
+                    "en", "🚨 Your token is coming very soon!\n\n🎟️ Token number: *#%3$d* 🎯\n🩺 Dr. %1$s, 🕒 %2$s - about ⏳ %4$d minutes left.\n\n🏃 Please reach the clinic now.",
+                    "hi", "🚨 आपकी बारी बहुत जल्द आने वाली है!\n\n🎟️ टोकन नंबर: *#%3$d* 🎯\n🩺 डॉ. %1$s, 🕒 %2$s - लगभग ⏳ %4$d मिनट बाकी।\n\n🏃 कृपया अभी क्लिनिक पहुँचें।",
+                    "ta", "🚨 உங்கள் முறை மிக விரைவில் வருகிறது!\n\n🎟️ டோக்கன் எண்: *#%3$d* 🎯\n🩺 டாக்டர். %1$s, 🕒 %2$s - சுமார் ⏳ %4$d நிமிடங்கள்.\n\n🏃 இப்போதே கிளினிக்கிற்கு வாருங்கள்.")),
             Map.entry("attend_ask", Map.of(
                     "en", "🏥 Did you attend your appointment with Dr. %s (%s)? Please reply Yes or No.",
                     "hi", "🏥 क्या आप डॉ. %s (%s) के साथ अपनी अपॉइंटमेंट में आए थे? कृपया हाँ या नहीं बताएं।",
@@ -115,9 +115,9 @@ public final class Messages {
                     "hi", "ℹ️ फिलहाल आपकी कोई सक्रिय बुकिंग नहीं है जिसे रद्द या पुनर्निर्धारित किया जा सके।",
                     "ta", "ℹ️ தற்போது ரத்து செய்ய அல்லது மாற்ற உங்களிடம் செயலில் உள்ள முன்பதிவு இல்லை.")),
             Map.entry("reminder", Map.of(
-                    "en", "⏳ You're #%s in Dr. %s's queue - about %s patient(s) and %s minutes left. We'll notify you again closer to your turn.",
-                    "hi", "⏳ आप डॉ. %s की कतार में #%s हैं - लगभग %s मरीज़ और %s मिनट बाकी हैं। आपकी बारी नज़दीक आने पर हम फिर सूचित करेंगे।",
-                    "ta", "⏳ நீங்கள் #%s - டாக்டர். %s வரிசையில் - முன்னால் %s நோயாளிகள், %s நிமிடங்கள் உள்ளன. உங்கள் முறை நெருங்கும்போது மீண்டும் தெரிவிப்போம்."))
+                    "en", "⏳ Update on your queue!\n\n🎟️ Your token number: *#%1$s*\n🩺 Dr. %2$s - about 👥 %3$s patient(s) ahead, ⏱️ %4$s minutes left.\n\n🔔 We'll notify you again closer to your turn.",
+                    "hi", "⏳ आपकी कतार की जानकारी!\n\n🎟️ आपका टोकन नंबर: *#%1$s*\n🩺 डॉ. %2$s - लगभग 👥 %3$s मरीज़ आगे, ⏱️ %4$s मिनट बाकी।\n\n🔔 आपकी बारी नज़दीक आने पर हम फिर सूचित करेंगे।",
+                    "ta", "⏳ உங்கள் வரிசை நிலவரம்!\n\n🎟️ உங்கள் டோக்கன் எண்: *#%1$s*\n🩺 டாக்டர். %2$s - முன்னால் 👥 %3$s நோயாளிகள், ⏱️ %4$s நிமிடங்கள் உள்ளன.\n\n🔔 உங்கள் முறை நெருங்கும்போது மீண்டும் தெரிவிப்போம்."))
     );
 
     public static String get(String key, String language) {
