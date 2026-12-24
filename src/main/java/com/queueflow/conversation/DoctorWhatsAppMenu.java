@@ -31,6 +31,7 @@ public class DoctorWhatsAppMenu {
     private final WhatsAppClient whatsAppClient;
     private final ClinicClock clock;
     private final AdminWhatsAppMenu adminMenu;
+    private final StaffAttendanceMenu attendanceMenu;
 
     /** @return true if the message came from a doctor and was handled here. */
     public boolean handle(InboundMessage message) {
@@ -40,6 +41,13 @@ public class DoctorWhatsAppMenu {
         }
         String phone = message.fromPhoneNumber();
         String input = message.effectiveInput();
+        if (StaffAttendanceMenu.isAttendanceInput(input) || input.equalsIgnoreCase("attendance")) {
+            java.util.Set<Long> allowed = doctor.get().isAdmin()
+                    ? doctorRepository.findByActiveTrue().stream().map(Doctor::getId).collect(java.util.stream.Collectors.toSet())
+                    : java.util.Set.of(doctor.get().getId());
+            attendanceMenu.handle(phone, input, allowed);
+            return true;
+        }
         if (doctor.get().isAdmin()) {
             adminMenu.handle(phone, input, doctor.get());
             return true;
@@ -60,7 +68,8 @@ public class DoctorWhatsAppMenu {
                                 new WhatsAppClient.ListRow("dr:missed", "Missed patients", "No-shows - call back"),
                                 new WhatsAppClient.ListRow("dr:cancelled", "Cancelled patients", "Cancelled - call back"),
                                 new WhatsAppClient.ListRow("dr:attended", "Attended patients", "Seen / in consult"),
-                                new WhatsAppClient.ListRow("dr:waiting", "Waiting patients", "Booked, not yet seen")));
+                                new WhatsAppClient.ListRow("dr:waiting", "Waiting patients", "Booked, not yet seen"),
+                                new WhatsAppClient.ListRow("st:list", "Mark attendance", "Past slots - attended / missed")));
             }
         }
         return true;

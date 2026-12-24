@@ -57,7 +57,8 @@ public class AdminWhatsAppMenu {
                 List.of(new WhatsAppClient.ListRow("adm:overview", "All doctors overview", "Totals per doctor"),
                         new WhatsAppClient.ListRow("adm:missed", "Missed - all doctors", "No-shows to call back"),
                         new WhatsAppClient.ListRow("adm:cancelled", "Cancelled - all doctors", "Cancelled to call back"),
-                        new WhatsAppClient.ListRow("adm:doctors", "A single doctor", "Pick a doctor")));
+                        new WhatsAppClient.ListRow("adm:doctors", "A single doctor", "Pick a doctor"),
+                        new WhatsAppClient.ListRow("st:list", "Mark attendance", "Past slots - attended / missed")));
     }
 
     private void sendDoctorPicker(String phone, List<Doctor> doctors) {

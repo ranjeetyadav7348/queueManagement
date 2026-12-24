@@ -98,6 +98,18 @@ public final class Messages {
                     "en", "Your token is coming very soon! Dr. %s, %s (queue #%d) - about %d minutes left. Please reach the clinic now.",
                     "hi", "आपकी बारी बहुत जल्द आने वाली है! डॉ. %s, %s (क्रम #%d) - लगभग %d मिनट बाकी। कृपया अभी क्लिनिक पहुँचें।",
                     "ta", "உங்கள் முறை மிக விரைவில் வருகிறது! டாக்டர். %s, %s (வரிசை #%d) - சுமார் %d நிமிடங்கள். இப்போதே கிளினிக்கிற்கு வாருங்கள்.")),
+            Map.entry("attend_ask", Map.of(
+                    "en", "Did you attend your appointment with Dr. %s (%s)? Please reply Yes or No.",
+                    "hi", "क्या आप डॉ. %s (%s) के साथ अपनी अपॉइंटमेंट में आए थे? कृपया हाँ या नहीं बताएं।",
+                    "ta", "டாக்டர். %s (%s) உடன் உங்கள் நேரத்திற்கு வந்தீர்களா? ஆம் அல்லது இல்லை என பதிலளிக்கவும்.")),
+            Map.entry("attend_yes_ack", Map.of(
+                    "en", "Thank you - your visit is recorded as attended. Get well soon!",
+                    "hi", "धन्यवाद - आपकी विज़िट उपस्थित के रूप में दर्ज हो गई। जल्दी स्वस्थ हों!",
+                    "ta", "நன்றி - உங்கள் வருகை பதிவு செய்யப்பட்டது. விரைவில் குணமடையுங்கள்!")),
+            Map.entry("attend_no_ack", Map.of(
+                    "en", "Noted - recorded as not attended. Send \"hi\" any time to book a new slot.",
+                    "hi", "ठीक है - अनुपस्थित के रूप में दर्ज किया गया। नया स्लॉट बुक करने के लिए \"hi\" भेजें।",
+                    "ta", "சரி - வரவில்லை என பதிவு செய்யப்பட்டது. புதிய நேரத்தை பதிவு செய்ய \"hi\" அனுப்புங்கள்.")),
             Map.entry("nothing_to_cancel", Map.of(
                     "en", "You don't have an active booking to cancel or reschedule right now.",
                     "hi", "फिलहाल आपकी कोई सक्रिय बुकिंग नहीं है जिसे रद्द या पुनर्निर्धारित किया जा सके।",

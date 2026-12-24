@@ -40,10 +40,15 @@ public class ConversationEngine {
     private final com.queueflow.tenant.TenantService tenantService;
     private final com.queueflow.config.ClinicClock clock;
     private final DoctorWhatsAppMenu doctorMenu;
+    private final com.queueflow.notification.AttendanceService attendanceService;
     private final com.queueflow.notification.SlotReminderService slotReminderService;
 
     public void handleInbound(InboundMessage message) {
         String phone = message.fromPhoneNumber();
+        if (message.effectiveInput().startsWith("pt:att:")) {
+            attendanceService.handlePatientReply(phone, message.effectiveInput()); // "did you attend?" answer
+            return;
+        }
         if (doctorMenu.handle(message)) {
             return; // sender is a doctor: report menu, not the patient booking flow
         }
