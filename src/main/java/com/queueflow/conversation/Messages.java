@@ -102,14 +102,54 @@ public final class Messages {
                     "en", "🏥 We hope your visit with %1$s (🕒 %2$s) went well! 😊\n\nQuick question: were you able to attend? Please tap *Yes* or *No*.",
                     "hi", "🏥 उम्मीद है %1$s (🕒 %2$s) के साथ आपकी विज़िट अच्छी रही! 😊\n\nएक छोटा सा सवाल: क्या आप अपॉइंटमेंट में आ पाए? कृपया *हाँ* या *नहीं* चुनें।",
                     "ta", "🏥 %1$s (🕒 %2$s) உடனான உங்கள் வருகை நன்றாக அமைந்திருக்கும் என நம்புகிறோம்! 😊\n\nசிறு கேள்வி: நீங்கள் வர முடிந்ததா? *ஆம்* அல்லது *இல்லை* என்பதைத் தேர்ந்தெடுக்கவும்.")),
+            Map.entry("attend_ask_first", Map.of(
+                    "en", "👋 *Welcome back!* Before we continue, one quick question.\n\n🏥 Did you visit %1$s for your 🕒 %2$s appointment?\n\nPlease tap *Yes* or *No*.",
+                    "hi", "👋 *फिर से स्वागत है!* आगे बढ़ने से पहले एक छोटा सा सवाल।\n\n🏥 क्या आप %1$s के पास अपनी 🕒 %2$s की अपॉइंटमेंट पर गए थे?\n\nकृपया *हाँ* या *नहीं* चुनें।",
+                    "ta", "👋 *மீண்டும் வரவேற்கிறோம்!* தொடர்வதற்கு முன் ஒரு சிறு கேள்வி.\n\n🏥 🕒 %2$s மணிக்கான %1$s உடனான உங்கள் முன்பதிவுக்கு நீங்கள் சென்றீர்களா?\n\nதயவுசெய்து *ஆம்* அல்லது *இல்லை* என்பதைத் தேர்ந்தெடுக்கவும்.")),
             Map.entry("attend_yes_ack", Map.of(
                     "en", "🙏 Thank you for letting us know! Your visit has been recorded.\n\n💐 Wishing you a speedy recovery. Get well soon!",
                     "hi", "🙏 बताने के लिए धन्यवाद! आपकी विज़िट दर्ज कर ली गई है।\n\n💐 आप जल्दी स्वस्थ हों, यही कामना है!",
                     "ta", "🙏 தெரிவித்ததற்கு நன்றி! உங்கள் வருகை பதிவு செய்யப்பட்டது.\n\n💐 விரைவில் குணமடைய வாழ்த்துகள்!")),
             Map.entry("attend_no_ack", Map.of(
-                    "en", "📝 No worries, we've noted it. 😊\n\nWhenever you're ready, send *hi* to book a new slot. Take care! 💚",
-                    "hi", "📝 कोई बात नहीं, हमने नोट कर लिया है। 😊\n\nजब भी सुविधा हो, नया समय बुक करने के लिए *hi* भेजें। अपना ख़याल रखिए! 💚",
-                    "ta", "📝 பரவாயில்லை, பதிவு செய்துகொண்டோம். 😊\n\nவசதிப்படும்போது புதிய நேரத்தை முன்பதிவு செய்ய *hi* அனுப்பவும். உடல்நலத்தைப் பார்த்துக்கொள்ளுங்கள்! 💚")),
+                    "en", "😔 *We're sorry we couldn't see you.* We hope you're doing okay.\n\n📝 Could you tell us what happened? Pick a reason below, or just type your own. It helps us serve you better. 💚",
+                    "hi", "😔 *हमें खेद है कि आप नहीं आ पाए।* उम्मीद है आप ठीक हैं।\n\n📝 क्या आप बता सकते हैं कि क्या हुआ? नीचे से कारण चुनें या अपना कारण खुद लिख दें। इससे हम बेहतर सेवा दे पाएँगे। 💚",
+                    "ta", "😔 *உங்களைச் சந்திக்க முடியாமல் போனதற்கு வருந்துகிறோம்.* நீங்கள் நலமாக இருப்பீர்கள் என நம்புகிறோம்.\n\n📝 என்ன நடந்தது என்று சொல்ல முடியுமா? கீழே ஒரு காரணத்தைத் தேர்ந்தெடுக்கவும் அல்லது உங்கள் காரணத்தை தட்டச்சு செய்யவும். இது உங்களுக்கு நன்றாகச் சேவை செய்ய உதவும். 💚")),
+            Map.entry("attend_reason_thanks", Map.of(
+                    "en", "🙏 Thank you for telling us. We really appreciate it!\n\n😊 Whenever you're ready, send *hi* to book a new appointment. Take care! 💚",
+                    "hi", "🙏 बताने के लिए धन्यवाद! हम इसकी क़द्र करते हैं।\n\n😊 जब भी सुविधा हो, नई अपॉइंटमेंट बुक करने के लिए *hi* भेजें। अपना ख़याल रखिए! 💚",
+                    "ta", "🙏 தெரிவித்ததற்கு நன்றி! இதை நாங்கள் மதிக்கிறோம்.\n\n😊 வசதிப்படும்போது புதிய முன்பதிவுக்கு *hi* அனுப்பவும். உடல்நலத்தைப் பார்த்துக்கொள்ளுங்கள்! 💚")),
+            Map.entry("reason_type_prompt", Map.of(
+                    "en", "✍️ No problem, please type your reason in a message.",
+                    "hi", "✍️ कोई बात नहीं, कृपया अपना कारण एक संदेश में लिखें।",
+                    "ta", "✍️ பரவாயில்லை, உங்கள் காரணத்தை ஒரு செய்தியாக தட்டச்சு செய்யவும்.")),
+            Map.entry("reason_list_button", Map.of(
+                    "en", "Choose a reason",
+                    "hi", "कारण चुनें",
+                    "ta", "காரணம் தேர்வு")),
+            Map.entry("reason_better", Map.of(
+                    "en", "Felt better",
+                    "hi", "बेहतर महसूस हुआ",
+                    "ta", "நலமாக உணர்ந்தேன்")),
+            Map.entry("reason_busy", Map.of(
+                    "en", "Too busy / work",
+                    "hi", "काम / व्यस्तता",
+                    "ta", "வேலை / பிஸி")),
+            Map.entry("reason_wait", Map.of(
+                    "en", "Long wait / crowded",
+                    "hi", "लंबा इंतज़ार / भीड़",
+                    "ta", "நீண்ட காத்திருப்பு")),
+            Map.entry("reason_emergency", Map.of(
+                    "en", "Emergency / personal",
+                    "hi", "इमरजेंसी / निजी कारण",
+                    "ta", "அவசரம் / தனிப்பட்ட")),
+            Map.entry("reason_transport", Map.of(
+                    "en", "Transport problem",
+                    "hi", "आने-जाने की दिक्कत",
+                    "ta", "போக்குவரத்து சிக்கல்")),
+            Map.entry("reason_other", Map.of(
+                    "en", "Something else",
+                    "hi", "कुछ और (लिखें)",
+                    "ta", "வேறு காரணம்")),
             Map.entry("nothing_to_cancel", Map.of(
                     "en", "🤔 You don't have an active booking right now.\n\n😊 Send *hi* to book a new appointment.",
                     "hi", "🤔 अभी आपकी कोई सक्रिय बुकिंग नहीं है।\n\n😊 नई अपॉइंटमेंट बुक करने के लिए *hi* भेजें।",

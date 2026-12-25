@@ -10,5 +10,9 @@ public enum ConversationState {
     COLLECT_CONTACT_NUMBER,
     CHOOSE_DOCTOR,
     CHOOSE_SLOT,
-    CONFIRMED
+    CONFIRMED,
+    /** Waiting for the patient to answer "did you visit?" before anything else. */
+    AWAIT_ATTENDANCE,
+    /** Patient said they did not attend; waiting for their reason. */
+    NO_SHOW_REASON
 }

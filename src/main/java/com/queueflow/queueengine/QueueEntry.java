@@ -81,6 +81,10 @@ public class QueueEntry {
     @Column(name = "consult_duration_seconds")
     private Integer consultDurationSeconds;
 
+    /** What the patient told us when they said they did not attend (free text or a preset reason). */
+    @Column(name = "no_show_reason", length = 200)
+    private String noShowReason;
+
     public QueueEntry(Long doctorId, Long patientId, Long slotId, LocalDate visitDate, int queueNumber) {
         this.doctorId = doctorId;
         this.patientId = patientId;

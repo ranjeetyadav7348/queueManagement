@@ -23,6 +23,9 @@ public class ConversationSession {
     private Long chosenSlotId;
     private Long patientId;
 
+    /** The past appointment this conversation is resolving (AWAIT_ATTENDANCE / NO_SHOW_REASON). */
+    private Long pendingEntryId;
+
     public ConversationSession(String phoneNumber) {
         this.phoneNumber = phoneNumber;
         this.contactNumber = phoneNumber;

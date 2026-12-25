@@ -79,27 +79,71 @@ public class AttendanceService {
         return true;
     }
 
-    /** Patient tapped Yes/No on the "did you attend?" prompt: pt:att:y|n:<entryId>. */
-    public void handlePatientReply(String fromPhone, String input) {
+    /** A patient's answer to "did you attend?", already recorded on the queue entry. */
+    public record Answer(Long entryId, boolean attended, Patient patient) {}
+
+    /**
+     * Patient tapped Yes/No on the "did you attend?" prompt: pt:att:y|n:<entryId>. Records the
+     * result and returns it; the conversation engine decides what to say and what happens next.
+     * Empty if the tap is malformed, isn't from the patient's own number, or was already answered.
+     */
+    public Optional<Answer> handlePatientReply(String fromPhone, String input) {
         String[] parts = input.split(":");
-        if (parts.length != 4) return;
+        if (parts.length != 4) return Optional.empty();
         boolean attended = "y".equals(parts[2]);
         Long entryId;
         try {
             entryId = Long.valueOf(parts[3]);
         } catch (NumberFormatException e) {
-            return;
+            return Optional.empty();
         }
         QueueEntry entry = queueEntryRepository.findById(entryId).orElse(null);
         Patient patient = entry == null ? null : patientRepository.findById(entry.getPatientId()).orElse(null);
         // Ids are guessable, so only the patient's own number may answer for their booking.
         if (patient == null || !sameNumber(patient.getPhoneNumber(), fromPhone)) {
-            return;
+            return Optional.empty();
         }
+        return record(entryId, attended) ? Optional.of(new Answer(entryId, attended, patient)) : Optional.empty();
+    }
+
+    /** This patient's still-BOOKED appointments whose slot has already ended (oldest first). */
+    public List<Pending> pendingForPatient(Long patientId) {
+        List<Pending> out = new ArrayList<>();
+        for (QueueEntry e : queueEntryRepository.findByPatientIdAndStatusIn(patientId, List.of(QueueStatus.BOOKED))) {
+            if (e.getSlotId() == null) continue;
+            Slot slot = slotRepository.findById(e.getSlotId()).orElse(null);
+            if (slot == null || !slotEnded(slot)) continue;
+            String doctorName = doctorRepository.findById(e.getDoctorId()).map(Doctor::getName).orElse("");
+            out.add(new Pending(e.getId(), e.getDoctorId(), doctorName, e.getQueueNumber(), "", slot.getStartTime(), slot.getEndTime()));
+        }
+        out.sort(Comparator.comparing(Pending::entryId));
+        return out;
+    }
+
+    /**
+     * Asks "did you visit?" with Yes/No buttons. {@code leadIn} uses the "welcome back, before we
+     * continue" wording (patient just messaged us) instead of the scheduler's plain follow-up.
+     * Logged like the scheduler's prompt so it isn't sent a second time.
+     */
+    public void askAttendance(Patient patient, Pending p, boolean leadIn) {
         String lang = patient.getPreferredLanguage() == null ? "en" : patient.getPreferredLanguage();
-        if (record(entryId, attended)) {
-            whatsAppClient.sendText(fromPhone, Messages.get(attended ? "attend_yes_ack" : "attend_no_ack", lang));
+        whatsAppClient.sendInteractiveButtons(patient.getPhoneNumber(),
+                Messages.format(leadIn ? "attend_ask_first" : "attend_ask", lang, p.doctorName(), p.slotStart().format(TIME_FMT)),
+                List.of(new WhatsAppClient.Button("pt:att:y:" + p.entryId(), yes(lang)),
+                        new WhatsAppClient.Button("pt:att:n:" + p.entryId(), no(lang))));
+        if (!notificationLogRepository.existsByQueueEntryIdAndType(p.entryId(), NotificationType.ATTEND_ASK)) {
+            NotificationLog logEntry = new NotificationLog(p.entryId(), NotificationType.ATTEND_ASK, "SENT");
+            logEntry.setTenantId(patient.getTenantId());
+            notificationLogRepository.save(logEntry);
         }
+    }
+
+    /** Stores the reason a patient gave for not attending. */
+    public void saveNoShowReason(Long entryId, String reason) {
+        queueEntryRepository.findById(entryId).ifPresent(entry -> {
+            entry.setNoShowReason(reason.length() > 200 ? reason.substring(0, 200) : reason);
+            queueEntryRepository.save(entry);
+        });
     }
 
     /** Scheduler entry point (tenant context set): asks once per entry after its slot ends. */

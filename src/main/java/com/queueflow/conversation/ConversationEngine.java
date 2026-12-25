@@ -46,13 +46,23 @@ public class ConversationEngine {
     public void handleInbound(InboundMessage message) {
         String phone = message.fromPhoneNumber();
         if (message.effectiveInput().startsWith("pt:att:")) {
-            attendanceService.handlePatientReply(phone, message.effectiveInput()); // "did you attend?" answer
+            handleAttendanceAnswer(phone, message.effectiveInput()); // "did you attend?" answer
             return;
         }
         if (doctorMenu.handle(message)) {
             return; // sender is a doctor: report menu, not the patient booking flow
         }
         ConversationSession session = sessionStore.find(phone).orElse(null);
+
+        // The patient is telling us why they missed a visit - take that before anything else.
+        if (session != null && session.getState() == ConversationState.NO_SHOW_REASON) {
+            handleNoShowReason(session, message.effectiveInput());
+            return;
+        }
+        // A past appointment nobody has confirmed yet: ask "did you visit?" before any new booking.
+        if (askPendingAttendance(phone, session)) {
+            return;
+        }
 
         if (session == null) {
             session = new ConversationSession(phone);
@@ -74,7 +84,110 @@ public class ConversationEngine {
             case CHOOSE_DOCTOR -> handleChooseDoctor(session, input);
             case CHOOSE_SLOT -> handleChooseSlot(session, input);
             case CONFIRMED -> handlePostConfirmation(session, input);
+            case AWAIT_ATTENDANCE -> { // nothing pending any more (resolved elsewhere): start fresh
+                sessionStore.clear(phone);
+                handleInbound(message);
+            }
+            case NO_SHOW_REASON -> handleNoShowReason(session, input);
         }
+    }
+
+    // ---- "did you visit?" before anything else ------------------------------
+
+    private static final java.util.Map<String, String> NO_SHOW_REASONS = java.util.Map.of(
+            "reason:better", "Felt better",
+            "reason:busy", "Too busy / work",
+            "reason:wait", "Long wait / crowded",
+            "reason:emergency", "Emergency / personal",
+            "reason:transport", "Transport problem");
+
+    /** @return true if the patient has a finished-but-unconfirmed appointment and we asked about it. */
+    private boolean askPendingAttendance(String phone, ConversationSession existing) {
+        Optional<Patient> patient = patientService.findByPhone(phone);
+        if (patient.isEmpty()) {
+            return false;
+        }
+        var pending = attendanceService.pendingForPatient(patient.get().getId());
+        if (pending.isEmpty()) {
+            return false;
+        }
+        ConversationSession session = existing != null ? existing : new ConversationSession(phone);
+        session.setPatientId(patient.get().getId());
+        session.setLanguage(languageOf(patient.get()));
+        session.setPendingEntryId(pending.get(0).entryId());
+        session.setState(ConversationState.AWAIT_ATTENDANCE);
+        sessionStore.save(session);
+        attendanceService.askAttendance(patient.get(), pending.get(0), true);
+        return true;
+    }
+
+    /** Patient tapped Yes/No on a "did you visit?" question (from the scheduler or because they just messaged us). */
+    private void handleAttendanceAnswer(String phone, String input) {
+        ConversationSession session = sessionStore.find(phone).orElse(null);
+        boolean askedBecauseTheyMessaged = session != null && session.getState() == ConversationState.AWAIT_ATTENDANCE;
+        var answer = attendanceService.handlePatientReply(phone, input);
+        if (answer.isEmpty()) {
+            // Stale or already-answered button: don't leave them stuck, just carry on as if they'd said hi.
+            sessionStore.clear(phone);
+            handleInbound(new InboundMessage(phone, "hi", null));
+            return;
+        }
+        Patient patient = answer.get().patient();
+        String language = languageOf(patient);
+        if (!answer.get().attended()) {
+            ConversationSession reasonSession = session != null ? session : new ConversationSession(phone);
+            reasonSession.setPatientId(patient.getId());
+            reasonSession.setLanguage(language);
+            reasonSession.setPendingEntryId(answer.get().entryId());
+            reasonSession.setState(ConversationState.NO_SHOW_REASON);
+            sessionStore.save(reasonSession);
+            sendReasonList(phone, language);
+            return;
+        }
+        whatsAppClient.sendText(phone, Messages.get("attend_yes_ack", language));
+        if (askPendingAttendance(phone, session)) {
+            return; // they have another past appointment to confirm first
+        }
+        if (askedBecauseTheyMessaged) {
+            // They came to book: carry straight on, as a returning patient.
+            sessionStore.clear(phone);
+            ConversationSession fresh = new ConversationSession(phone);
+            handleLanguageSelect(fresh, "lang:" + language);
+        }
+    }
+
+    private void sendReasonList(String phone, String language) {
+        whatsAppClient.sendInteractiveList(phone, Messages.get("attend_no_ack", language),
+                Messages.get("reason_list_button", language),
+                List.of(new WhatsAppClient.ListRow("reason:better", Messages.get("reason_better", language), null),
+                        new WhatsAppClient.ListRow("reason:busy", Messages.get("reason_busy", language), null),
+                        new WhatsAppClient.ListRow("reason:wait", Messages.get("reason_wait", language), null),
+                        new WhatsAppClient.ListRow("reason:emergency", Messages.get("reason_emergency", language), null),
+                        new WhatsAppClient.ListRow("reason:transport", Messages.get("reason_transport", language), null),
+                        new WhatsAppClient.ListRow("reason:other", Messages.get("reason_other", language), null)));
+    }
+
+    private void handleNoShowReason(ConversationSession session, String input) {
+        String phone = session.getPhoneNumber();
+        if ("reason:other".equals(input)) {
+            whatsAppClient.sendText(phone, Messages.get("reason_type_prompt", session.getLanguage()));
+            return;
+        }
+        String reason = NO_SHOW_REASONS.getOrDefault(input, input == null ? "" : input.trim());
+        if (reason.isBlank()) {
+            sendReasonList(phone, session.getLanguage());
+            return;
+        }
+        if (session.getPendingEntryId() != null) {
+            attendanceService.saveNoShowReason(session.getPendingEntryId(), reason);
+        }
+        whatsAppClient.sendText(phone, Messages.get("attend_reason_thanks", session.getLanguage()));
+        sessionStore.clear(phone);
+        askPendingAttendance(phone, null); // another missed appointment waiting? ask about it next
+    }
+
+    private static String languageOf(Patient patient) {
+        return patient.getPreferredLanguage() == null ? "en" : patient.getPreferredLanguage();
     }
 
     // ---- state handlers -------------------------------------------------
