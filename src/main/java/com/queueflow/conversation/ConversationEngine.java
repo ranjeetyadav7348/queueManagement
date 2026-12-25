@@ -189,6 +189,16 @@ public class ConversationEngine {
     }
 
     private void handleChooseDoctor(ConversationSession session, String input) {
+        if (input.startsWith(DOCTOR_PAGE_PREFIX)) {
+            int page = 0;
+            try {
+                page = Integer.parseInt(input.substring(DOCTOR_PAGE_PREFIX.length()));
+            } catch (NumberFormatException ignored) {
+                // fall back to the first page
+            }
+            promptChooseDoctor(session, page);
+            return;
+        }
         if (!input.startsWith("doctor:")) {
             promptChooseDoctor(session);
             return;
@@ -320,6 +330,10 @@ public class ConversationEngine {
     }
 
     private void promptChooseDoctor(ConversationSession session) {
+        promptChooseDoctor(session, 0);
+    }
+
+    private void promptChooseDoctor(ConversationSession session, int page) {
         if (hasActiveBooking(session)) {
             // Stay reachable for "cancel"/"reschedule" via the CONFIRMED state handler.
             session.setState(ConversationState.CONFIRMED);
@@ -327,16 +341,44 @@ public class ConversationEngine {
             return;
         }
         session.setState(ConversationState.CHOOSE_DOCTOR);
-        List<Doctor> doctors = doctorService.listActiveDoctors();
+        List<Doctor> doctors = doctorService.listActiveDoctors().stream()
+                .sorted(java.util.Comparator.comparing(Doctor::getId)).toList();
         if (doctors.isEmpty()) {
             whatsAppClient.sendText(session.getPhoneNumber(), Messages.get("no_doctors_available", session.getLanguage()));
             return;
         }
-        List<WhatsAppClient.ListRow> rows = doctors.stream()
-                .map(d -> new WhatsAppClient.ListRow("doctor:" + d.getId(), d.getName(), d.getDepartment()))
-                .toList();
+        List<WhatsAppClient.ListRow> rows = doctorRows(doctors, page);
         whatsAppClient.sendInteractiveList(session.getPhoneNumber(), Messages.get("choose_doctor", session.getLanguage()),
                 "View doctors", rows);
+    }
+
+    static final String DOCTOR_PAGE_PREFIX = "doctors:page:";
+    /** WhatsApp lists hold at most 10 rows; with paging, 9 doctors + 1 navigation row. */
+    static final int MAX_LIST_ROWS = 10;
+    static final int DOCTORS_PER_PAGE = MAX_LIST_ROWS - 1;
+
+    /**
+     * Rows for one page of the doctor picker. Up to 10 doctors fit on a single list; beyond that
+     * the list is split into pages of 9 with a navigation row, so no doctor is ever cut off.
+     */
+    static List<WhatsAppClient.ListRow> doctorRows(List<Doctor> doctors, int requestedPage) {
+        if (doctors.size() <= MAX_LIST_ROWS) {
+            return doctors.stream().map(ConversationEngine::doctorRow).toList();
+        }
+        int pages = (doctors.size() + DOCTORS_PER_PAGE - 1) / DOCTORS_PER_PAGE;
+        int page = Math.max(0, Math.min(requestedPage, pages - 1));
+        List<WhatsAppClient.ListRow> rows = new java.util.ArrayList<>(doctors.stream()
+                .skip((long) page * DOCTORS_PER_PAGE).limit(DOCTORS_PER_PAGE)
+                .map(ConversationEngine::doctorRow).toList());
+        rows.add(page + 1 < pages
+                ? new WhatsAppClient.ListRow(DOCTOR_PAGE_PREFIX + (page + 1), "➡️ More doctors", "Page " + (page + 2) + " of " + pages)
+                : new WhatsAppClient.ListRow(DOCTOR_PAGE_PREFIX + 0, "⬅️ Back to first page", "Page 1 of " + pages));
+        return rows;
+    }
+
+    private static WhatsAppClient.ListRow doctorRow(Doctor d) {
+        String name = d.getName() == null ? "" : d.getName();
+        return new WhatsAppClient.ListRow("doctor:" + d.getId(), name.length() > 24 ? name.substring(0, 24) : name, d.getDepartment());
     }
 
     private boolean startsInFuture(Slot slot) {
